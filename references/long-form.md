@@ -17,7 +17,8 @@ The goal is a video someone can learn from without the document in front of them
    chapter), never remove covered points or examples to save time. Speaking rate: about
    140-160 English words per minute; Korean about 300-350 characters per minute. A 20-minute script is roughly
    3,000 English words: write it chapter by chapter, checking each (`p2v check`) before the next.
-4. **Learning goals.** 2-4 "after this video you can ..." lines, taken from the document's goals if it states them.
+4. **No learning-goals opening.** Do not write "after this video you can ..." lines, scenes or cards; the agenda says
+   what is coming.
 
 ## Script patterns
 Per chapter (ids are examples; scene ids must be unique across the whole script):
@@ -31,7 +32,7 @@ Per chapter (ids are examples; scene ids must be unique across the whole script)
 | `ch2_pitfall` | `definitionCard` (pitfall) / custom | the common mistake or edge case, and how to tell |
 | `ch2_sum` | `recapList` (1-3 items) | what to remember from this chapter |
 
-Whole video: `title` → `goals` (`recapList` with the goals, or `cardGrid`) → `agenda` (`chapterCard` with `current: 0`
+Whole video: `title` → `agenda` (`chapterCard` with `current: 0`
 or a custom overview) → chapters → `recap` (`recapList`) → `end` (`endCard` with the source credit).
 
 Writing rules:

@@ -11,9 +11,8 @@
 
 ## 1. One-sentence takeaway
 
-## 2. Audience, goals, length
+## 2. Audience, length
 - Audience and what they already know:
-- Learning goals ("after this video you can ..."):
 - Length mode (short / standard / lecture / deep) and target minutes:
 
 ## 3. Page / slide inventory (slides and handouts; papers: sections)

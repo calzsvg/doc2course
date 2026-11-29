@@ -115,7 +115,8 @@ used to grow past 400k tokens). Keep contexts small:
 
 ## Teaching structure (lecture, standard and deep modes)
 Read `references/long-form.md` before writing a script longer than `short`. In brief:
-- **Open** with what the viewer will be able to do afterwards (2-4 goals) and the agenda (`chapterCard`).
+- **Open** with the title and the agenda (`chapterCard`). No "after this video you can ..." learning-goals scene or
+  sentence: go straight from the title and a short hook into the agenda.
 - **Per chapter**: chapter card → where this sits in the whole → concept (intuition first, then the precise definition
   from the document) → worked example (`example` claims, labeled on screen) → common mistake or edge case → one-line
   chapter summary.
