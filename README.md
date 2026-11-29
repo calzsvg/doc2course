@@ -7,7 +7,7 @@ It takes an arXiv paper, **lecture slides**, a handout, or any other PDF, and ma
 Forked from [SunandBean/paper2video](https://github.com/SunandBean/paper2video), which takes arXiv papers and makes 4-5 minute videos.
 
 ```
-/doc2course ~/Downloads/week8-lab.pdf                    # lecture slides → lecture-mode video (chapters, examples, quizzes)
+/doc2course ~/Downloads/week8-lab.pdf                    # lecture slides → lecture-mode video (chapters, worked examples, recap)
 /doc2course ~/Downloads/week8-lab.pdf 한국어              # Korean narration and subtitles
 /doc2course https://arxiv.org/abs/2610.30340             # a paper → 10-15 min walk-through (standard mode)
 /doc2course 2610.30340 short                             # the original 4-5 min teaser
@@ -24,7 +24,7 @@ Forked from [SunandBean/paper2video](https://github.com/SunandBean/paper2video),
 |---|---|---|
 | Input | arXiv link | arXiv link, **local PDF** (slides, handouts, notes, reports), PDF link. Detects slides vs. papers, renders page images so the agent can read diagrams and screenshots, and lets the agent transcribe pages that have no text layer |
 | Length | 4-5 min | `short` 4-6 min · `standard` 10-15 min (papers) · `lecture` about 1-1.5 min per content slide (slides) · `deep` 20-40 min |
-| Structure | 10-14 scenes | chapters (progress-bar ticks, heading, MP4 chapter markers, `chapters.txt`); teaching pattern per chapter: concept → worked example → common mistake → quiz with thinking pause → summary |
+| Structure | 10-14 scenes | chapters (progress-bar ticks, heading, MP4 chapter markers, `chapters.txt`); teaching pattern per chapter: concept → worked example → common mistake → summary (quizzes only on request) |
 | Templates | paper / results / 3D | plus `chapterCard`, `definitionCard`, `quizCard`, `codeBlock`, `recapList`, `pageImage` |
 | Claims | quote, table, derived, opinion | plus `background` (standard knowledge a lecture assumes) and `example` (worked examples); quotes can be pinned to a `page`; transcribed pages are checked against the page image |
 | Long runs | | TTS sentence cache (edit one chapter, re-synthesize one chapter), per-chapter preview and verification |

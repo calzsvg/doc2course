@@ -14,7 +14,7 @@ The goal is a video someone can learn from without the document in front of them
    each 2-6 minutes. A chapter that would exceed ~8 minutes is split.
 3. **Budget.** Per chapter: estimated minutes, scene list, which slides/pages each scene covers. The estimate comes
    from the point list, not the other way round: if the script is longer than planned, split the part (or the
-   chapter), never remove covered points, examples or check questions to save time. Speaking rate: about
+   chapter), never remove covered points or examples to save time. Speaking rate: about
    140-160 English words per minute; Korean about 300-350 characters per minute. A 20-minute script is roughly
    3,000 English words: write it chapter by chapter, checking each (`p2v check`) before the next.
 4. **Learning goals.** 2-4 "after this video you can ..." lines, taken from the document's goals if it states them.
@@ -29,7 +29,6 @@ Per chapter (ids are examples; scene ids must be unique across the whole script)
 | `ch2_concept` | custom / `definitionCard` | intuition first (an everyday picture), then the document's definition (a `quote` claim with `page`) |
 | `ch2_example` | custom / `codeBlock` / `definitionCard` | a worked example, step by step; one visual beat per sentence |
 | `ch2_pitfall` | `definitionCard` (pitfall) / custom | the common mistake or edge case, and how to tell |
-| `ch2_quiz` | `quizCard` | one question; `"pauses": { "0": 4 }` gives 4 s of thinking time after the question |
 | `ch2_sum` | `recapList` (1-3 items) | what to remember from this chapter |
 
 Whole video: `title` → `goals` (`recapList` with the goals, or `cardGrid`) → `agenda` (`chapterCard` with `current: 0`
@@ -44,7 +43,8 @@ Writing rules:
   `on_screen_label` ("example", "예시"). The verifier recomputes the example.
 - Background the document assumes (e.g. what a primary key is, in a lecture on joins) may be explained briefly as a
   `background` claim with a `basis`. Keep it short and mark the switch ("a quick reminder: ...").
-- Check questions test the chapter's main point, not trivia. The answer follows from what the video said.
+- No quiz or check-question scenes unless the user asks for them. If they do, use `quizCard` with `"pauses": { "0": 4 }`
+  (4 s of thinking time); the question tests the chapter's main point and its answer follows from the video.
 - Transitions name the link ("Now that rows can be matched by key, the next question is what happens to rows that
   have no match").
 
@@ -61,7 +61,7 @@ A lecture video replaces the lecture *and* the slides, so it must say more than 
   pages into `paper/transcribed.txt` before writing claims about them.
 - Lab/practice slides (실습): show the command or code (`codeBlock`), say what each part does, then what the output means.
   Do not claim the commands were run or outputs reproduced unless the slide shows that output.
-- Exercises/assignments on slides: present them as check questions or "try it yourself" prompts; do not solve graded
+- Exercises/assignments on slides: explain what they ask and which part of the video it builds on; do not solve graded
   assignments the deck marks as homework unless the user asked for solutions.
 - The lecturer's name, course code and university go in the end card credit only if the user wants them; no logos.
 

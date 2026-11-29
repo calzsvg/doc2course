@@ -57,20 +57,20 @@ cannot be transcribed, verification BLOCKED after 3 rounds, or a toolchain step 
 
 ## Length modes
 Longer is not padding: every extra minute must teach something (a step of a derivation, a worked example, a "why",
-a common mistake, a check question). Never repeat a point in other words to fill time.
+a common mistake). Never repeat a point in other words to fill time.
 
 **Depth beats the clock (lecture material).** The video must explain *more* than the source, never less: every point
 a content slide explains (each bullet and sub-point, each labeled part of a figure, each table row it discusses, each
 step of its example) is explained in the narration, and then the video adds what the slide leaves out (why, the
 intermediate steps, a worked example, the common mistake). Time targets are estimates, not limits: never cut slide
-content, drop a sub-point, a worked example or a check question to land on a target. If a part runs long, split the
+content, drop a sub-point or a worked example to land on a target. If a part runs long, split the
 deck into more parts instead.
 
 | Mode | Target | Scenes | Chapters | Use |
 |---|---|---|---|---|
 | `short` | 4-6 min | 10-14 | none | the original paper2video teaser |
 | `standard` (papers) | 10-15 min | 25-40 | 4-6 | full walk-through: background the reader needs, every contribution, the main results with their conditions, ablations, limits |
-| `lecture` (slides, handouts) | set by content: about 1.5-2.5 min per content slide; parts of ~15-25 min | one scene per content slide (two for dense ones), plus chapter cards, examples and checks | the deck's own sections (4-8 per part) | replaces attending the lecture and goes deeper: explain every point of each slide, add the reasoning the lecturer would say aloud, worked examples, one check question per chapter, recap at the end |
+| `lecture` (slides, handouts) | set by content: about 1.5-2.5 min per content slide; parts of ~15-25 min | one scene per content slide (two for dense ones), plus chapter cards and worked examples | the deck's own sections (4-8 per part) | replaces attending the lecture and goes deeper: explain every point of each slide, add the reasoning the lecturer would say aloud, worked examples, a one-line summary per chapter, recap at the end |
 | `deep` | 20-40 min | 40-80 | 6-10 | everything in `standard`/`lecture`, plus derivations step by step and extra worked examples |
 
 Decks over ~40 content slides: split into parts (`--job <id>-p1`, ...) of ~15-25 minutes each rather than one
@@ -84,7 +84,7 @@ part again instead of trimming it. Say in the report how the deck was split.
 |---|---|---|
 | 1 | Fetch | `p2v fetch <source>` → `<jobs>/<id>/paper/{meta.json, paper.pdf, paper.txt, pages/p-NNN.jpg}` and the job skeleton. It prints the job id, `doc_type` (paper / slides / document) and the pages without a text layer |
 | 2 | Read + outline | Read `paper.txt` fully **and look at the page images** (`paper/pages/`) for slides and for any page with diagrams, code, tables or equations. If fetch listed pages with no text layer, transcribe them into `paper/transcribed.txt` (`=== page N ===` markers, text exactly as shown, no additions). Fill `BRIEF.md`: license block first, length mode and target minutes, chapters, outline, shot list |
-| 3 | Script | `script.json`: scenes → sentences `[subtitle, tts_text]`; `"chapter"` on the first scene of each chapter; `"pauses"` for quiz thinking time. Long videos: write and check one chapter at a time |
+| 3 | Script | `script.json`: scenes → sentences `[subtitle, tts_text]`; `"chapter"` on the first scene of each chapter; `"pauses"` for a silent pause after a sentence. Long videos: write and check one chapter at a time |
 | 4 | Claims | `claims.json`: every factual statement and every on-screen number, with source; `used_in` lists every sentence (`<scene id>.<index>`) that says or shows it |
 | 5 | Mechanical check (script) | `p2v check <id>` → must be **FAIL 0, WARN 0** for subtitles, narration and claims (scene numbers are checked again in step 8) |
 | 6 | Scenes | `scenes.js` (templates + custom). Get the engine API from `p2v api` (not the engine source); shared helpers (`A`, `head`, `box`, `mono`, `sideText`, `line`, `bitRow`, `aluShape`, `memCol`) come from `/engine/kit.js`. Long videos: one file per chapter (`scenes_<chapter>.js`) re-exported from `scenes.js`, each written in a **fresh context** (see **Context budget**). See `references/scene-authoring.md` |
@@ -117,8 +117,10 @@ used to grow past 400k tokens). Keep contexts small:
 Read `references/long-form.md` before writing a script longer than `short`. In brief:
 - **Open** with what the viewer will be able to do afterwards (2-4 goals) and the agenda (`chapterCard`).
 - **Per chapter**: chapter card → where this sits in the whole → concept (intuition first, then the precise definition
-  from the document) → worked example (`example` claims, labeled on screen) → common mistake or edge case → one check
-  question with a pause (`quizCard` + `"pauses"`) → one-line chapter summary.
+  from the document) → worked example (`example` claims, labeled on screen) → common mistake or edge case → one-line
+  chapter summary.
+- **No quizzes by default.** Do not add quiz or check-question scenes unless the user asks for them; `quizCard`
+  stays available for that case.
 - **Slides**: follow the deck's order; never skip a content slide silently (list skipped slides and why in BRIEF.md).
   Cover every point on a content slide (BRIEF.md lists them per slide, see `references/long-form.md`), then go
   deeper than the slide. Explain what the slide shows; do not read bullets aloud word for word. Code on a slide: walk through it with
