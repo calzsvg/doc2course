@@ -5,7 +5,11 @@
 #   p2v doctor                show folders and what is installed
 #   p2v fetch <source> [--job ID] [--type slides|paper|document] [--figures own|unknown]
 #                             source = arXiv link/id, a local PDF (lecture slides, handouts, papers) or a PDF link
-#   p2v check <job>           mechanical claims check (must end FAIL 0, WARN 0)
+#   p2v topic "<topic>" [--job ID]   start from a topic instead of a document: an empty job that collects several sources
+#   p2v source <job> <arxiv | file.pdf | link> [--pages 12-30] [--license L] [--why W]   add a source to it (also: --list, --drop s2)
+#   p2v check <job> [--book [--chapters a,b]]   mechanical claims check of the lecture (or textbook); must end FAIL 0, WARN 0
+#   p2v book <job> [--init] [--chapters a,b] [--publish [--html]]   textbook: skeleton, draft PDF + page sheets, final copy
+#   p2v write <job> --chapter ch02 [--brief]   one textbook chapter in a fresh agent (small context)
 #   p2v tts <job> [opts]      narration + timing (opts: --engine, --voice, --speed, --no-cache)
 #   p2v preview <job> [--scenes a,b]   contact sheets at every sentence midpoint (optionally only some scenes)
 #   p2v render <job> [--manual|--allow-stale] [--workers N] [--gpu auto|cpu|metal|vulkan|egl] [--gpu-device D]
@@ -14,11 +18,14 @@
 #   p2v verify <job> [--scenes a,b] [--full] [--brief]   independent verifier in a fresh agent process -> VERIFY*.md
 #                             round 1 checks everything; later rounds re-check open findings + changed scenes only;
 #                             --brief prints the verifier prompt for a subagent instead of starting a process
+#   p2v verify <job> --book [--chapters a,b] [--reader]   the same for the textbook -> VERIFY_BOOK*.md; --reader: a test
+#                             reader with the user's background reads it and reports where they got lost -> READER.md
 #   p2v gpus                  GPUs the renderer can use (pick one with --gpu-device or P2V_GPU_DEVICE)
+#   p2v calc "<expr>" ...     exact arithmetic for examples: p2v calc "S = [[2, 1.6], [1.6, 2]]" "det(S)" (syntax: scripts/calc.py)
 #   p2v collect               re-link every finished video into the videos folder
-#   p2v smoke [--ko]          end-to-end toolchain test
+#   p2v smoke [--ko|--book]   end-to-end toolchain test (Korean voice; textbook linked with a lecture)
 #   p2v test                  fast regression tests (no tools or network needed)
-#   p2v run <source> [overrides]   unattended run (log in <work>/logs/)
+#   p2v run <source> [overrides]   unattended run (log in <work>/logs/); p2v run --topic "<topic>" [overrides] researches it first
 #   p2v paths                 print the resolved folders as export lines
 #
 # Folders (details in scripts/p2v_paths.py): code stays in the skill folder, tools in P2V_TOOLS,
@@ -30,8 +37,10 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SYSPY="$(command -v python3 || true)"
 [ -n "$SYSPY" ] || { echo "p2v: python3 not found (need Python 3.10-3.13)"; exit 1; }
 # Remember whether the user chose the videos folder themselves: an explicit P2V_OUT beats "next to the source PDF".
-export P2V_OUT_EXPLICIT="${P2V_OUT:+1}"
+# A p2v started by another p2v (the agent of `p2v run`) inherits the default folder; P2V_OUT_AUTO tells it apart from a choice.
+if [ -n "${P2V_OUT:-}" ] && [ "$P2V_OUT" != "${P2V_OUT_AUTO:-}" ]; then export P2V_OUT_EXPLICIT=1; else export P2V_OUT_EXPLICIT=""; fi
 eval "$("$SYSPY" "$ROOT/scripts/p2v_paths.py" --shell)"
+[ -n "$P2V_OUT_EXPLICIT" ] || export P2V_OUT_AUTO="$P2V_OUT"
 PY="$P2V_TOOLS/.venv/bin/python"
 # Keep every download next to the tools (not in ~/Library/Caches or ~/.cache), so the whole install lives on one disk:
 # headless Chromium, the Supertonic model (Hugging Face cache), and the npm/pip download caches.
@@ -88,8 +97,8 @@ setup() {
   command -v node >/dev/null || { echo "!! Node 18+ is required (brew install node)"; exit 1; }
   [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 18 ] || { echo "!! Node 18+ is required (found $(node -v))"; exit 1; }
   command -v npm >/dev/null || { echo "!! npm is required (it ships with Node)"; exit 1; }
-  echo "== node packages (three, ffmpeg-static, playwright)"
-  if cmp -s "$ROOT/tools/package-lock.json" "$T/package-lock.json" && [ -d "$T/node_modules/three" ]; then
+  echo "== node packages (three, ffmpeg-static, katex, playwright)"
+  if cmp -s "$ROOT/tools/package-lock.json" "$T/package-lock.json" && [ -d "$T/node_modules/three" ] && [ -d "$T/node_modules/katex" ]; then
     echo "already installed"
   else
     cp "$ROOT/tools/package.json" "$ROOT/tools/package-lock.json" "$T/"
@@ -123,6 +132,7 @@ doctor() {
   echo "tools   $P2V_TOOLS"
   echo "jobs    $P2V_JOBS"
   echo "videos  $P2V_OUT"
+  echo "books   $P2V_BOOKS"
   echo "caches  $PLAYWRIGHT_BROWSERS_PATH, $HF_HOME"
   local ok=1
   if [ -x "$PY" ] && "$PY" -c "import kokoro_onnx, soundfile, pypdf, pypdfium2, PIL, supertonic" 2>/dev/null; then echo "python  ok ($("$PY" -V))"; else echo "python  missing (or outdated: run setup again)"; ok=0; fi
@@ -135,13 +145,21 @@ doctor() {
     echo "ffmpeg  missing"; ok=0
   fi
   [ -d "$P2V_TOOLS/node_modules/playwright" ] && echo "render  ok (playwright)" || echo "render  manual only (no playwright)"
+  if [ -d "$P2V_TOOLS/node_modules/katex" ]; then echo "book    ok (katex)"; else echo "book    missing katex"; ok=0; fi
   command -v claude >/dev/null && echo "agent   claude ($(command -v claude))" || echo "agent   claude CLI not on PATH (needed by verify/scenes/run)"
   [ $ok = 1 ] || { echo "-> run: $ROOT/p2v setup"; return 1; }
 }
 
 smoke() {
   need_tools
-  for j in _smoke _smoke_ko 2610.30340; do seed_job "$j"; done
+  for j in _smoke _smoke_ko _smoke_book 2610.30340; do seed_job "$j"; done
+  if [ "${1:-}" = "--book" ]; then   # textbook linked with a three-sentence lecture
+    echo "== book 1/4 first build (section numbers)"; "$PY" "$ROOT/scripts/book.py" _smoke_book
+    echo "== book 2/4 lecture"; "$PY" "$ROOT/scripts/tts.py" _smoke_book; node "$ROOT/scripts/render.mjs" _smoke_book --preview
+    echo "== book 3/4 second build (lecture times)"; "$PY" "$ROOT/scripts/book.py" _smoke_book --reader-edition
+    echo "== book 4/4 checks"; "$PY" "$ROOT/scripts/check_book.py" _smoke_book; "$PY" "$ROOT/scripts/check_claims.py" _smoke_book
+    echo "ALL PASS -> $P2V_JOBS/_smoke_book/build/book/book.pdf"; return 0
+  fi
   echo "== 1/4 python deps"; "$PY" -c "import numpy, kokoro_onnx, soundfile, pypdf, supertonic" && echo ok
   echo "== 2/4 kokoro tts";   "$PY" "$ROOT/scripts/tts.py" _smoke --engine kokoro
   echo "== 3/4 render";       node "$ROOT/scripts/render.mjs" _smoke
@@ -157,16 +175,90 @@ need_claude() {
   command -v claude >/dev/null || { echo "p2v: the claude CLI (Claude Code) is not on PATH" >&2; exit 1; }
 }
 
-# Run a prompt in a fresh Claude Code process (no shared context with the caller). $1 work dir, $2 prompt, $3 log file.
+# Run a prompt in a fresh Claude Code process (no shared context with the caller). $1 work dir, $2 prompt, $3 log file, rest: more options.
 agent_exec() {
-  local dir="$1" prompt="$2" log="$3"
+  local dir="$1" prompt="$2" log="$3"; shift 3
   (cd "$dir" && claude -p "$prompt" --permission-mode acceptEdits \
-    --allowedTools "Bash($ROOT/p2v *),Bash($(cd "$ROOT" && pwd -P)/p2v *),Bash(ls *),Bash(cat *),Bash(head *),Bash(wc *),Bash(grep *),Read,Write,Edit,Glob,Grep,Task,Agent" \
-    --add-dir "$ROOT" --add-dir "$P2V_HOME" --output-format json > "$log")
+    --allowedTools "Bash($ROOT/p2v *),Bash($(cd "$ROOT" && pwd -P)/p2v *),Bash(ls *),Bash(cat *),Bash(head *),Bash(wc *),Bash(grep *),Read,Write,Edit,Glob,Grep,Task,Agent${P2V_AGENT_TOOLS:-}" \
+    --add-dir "$ROOT" --add-dir "$P2V_HOME" "$@" --output-format json < /dev/null > "$log")
   "$SYSPY" -c "import json,sys; d=json.load(open(sys.argv[1])); print(d.get('result','')); sys.exit(1 if d.get('is_error') else 0)" "$log"
 }
 
+# Verifier of the textbook: same rounds as the video (scripts/verify_scope.py --book), sections instead of scenes.
+verify_book() {
+  need_tools
+  local chapters="" job="" full="" brief="" reader=""
+  while [ $# -gt 0 ]; do case "$1" in
+    --chapters) chapters="${2:-}"; shift 2 ;; --full) full=--full; shift ;; --reader) reader=1; shift ;;
+    --brief) brief=1; shift ;; --book) shift ;; *) job="$1"; shift ;; esac; done
+  need_job "$job"
+  local J="$P2V_JOBS/$job" scope="the whole textbook" prompt
+  [ -f "$J/book/book.json" ] || { echo "p2v: job '$job' has no textbook (p2v book $job --init)"; exit 2; }
+  [ -n "$chapters" ] && scope="only these chapters: $chapters"
+  if [ -n "$reader" ]; then
+    "$PY" "$ROOT/scripts/book.py" "$job" ${chapters:+--chapters "$chapters"} --reader-edition >/dev/null || exit 1
+    prompt="You are a test reader of a textbook, not an editor. Follow $ROOT/references/textbook.md, section 'Test reader'; read no other part of that file.
+Everything you may see is in $J/build/book/reader/: profile.json (who you are), page-NNN.jpg (the pages, read them in order), ch*.md (the same text, to copy quotes from), solutions.md (only after you have written down your own answers). Open nothing else in the job folder.
+Write your report to $J/READER${chapters:+_${chapters%%,*}}.md. Do not edit any other file."
+    echo "test reader, job $job, scope: $scope -> $J/READER${chapters:+_${chapters%%,*}}.md"
+  else
+    "$PY" "$ROOT/scripts/check_book.py" "$job" >/dev/null || true
+    ls "$J"/READER*.md >/dev/null 2>&1 || echo "p2v: no test reader yet: run 'p2v verify $job --book --reader' first, the verifier judges the level with that report" >&2
+    local info; info=$("$PY" "$ROOT/scripts/verify_scope.py" "$job" --book ${chapters:+--scenes "$chapters"} $full) || exit 1
+    local get="import json,sys; d=json.loads(sys.argv[1]); print(d[sys.argv[2]] or '')" round mode out delta
+    round=$("$SYSPY" -c "$get" "$info" round); mode=$("$SYSPY" -c "$get" "$info" mode); out=$("$SYSPY" -c "$get" "$info" out); delta=$("$SYSPY" -c "$get" "$info" delta)
+    if [ "$mode" = full ]; then
+      prompt="You are the independent verifier of the textbook in $J/book. You did not write it; judge it.
+Follow $ROOT/references/verification.md, section 'Textbook', exactly. Scope: $scope.
+Read only: paper/paper.txt, paper/transcribed.txt (if present), paper/meta.json, paper/pages/*.jpg, everything in book/, READER*.md (the test reader's report), build/VERIFY_BOOK_auto.md, build/book/sections.json, build/book/sheet_*.jpg (overview) and build/book/pages/page-*.jpg (the pages in reading size), and for lecture links script.json and build/timing.json of the jobs in book.json \"lectures\".
+You may run: $ROOT/p2v check $job --book
+Write your report to $J/$out in the format of that section, starting with 'round: 1 (full)' and ending with 'overall: PASS', 'overall: FIX-AND-RERUN' or 'overall: BLOCKED'. Do not edit any other file."
+    else
+      prompt="You are the independent verifier of the textbook in $J/book (re-check, round $round). You did not write it; judge it.
+Follow $ROOT/references/verification.md, sections 'Textbook' and 'Re-check rounds'. Scope: $scope.
+Start with $J/$delta: the open findings of round $((round - 1)) and the sections that changed since then, with their text and claims. Re-check each open finding and every changed section with all layers that apply; open the pages that show them (build/book/pages/page-*.jpg; READER*.md may be newer than the last round). Do not re-verify unchanged sections.
+You may run: $ROOT/p2v check $job --book (it must be FAIL 0 WARN 0).
+$J/$out is the previous report: edit it in place. Set the first line to 'round: $round (re-check)', update the rows you re-checked (fixed -> 'ok (fixed in round $round)'), add rows for new findings, and end with the new 'overall: ...' line. Do not edit any other file."
+    fi
+    [ "$round" -le 4 ] || echo "p2v: round $round. SKILL.md allows 3 fix rounds: report BLOCKED with the open items instead of looping" >&2
+    echo "verify textbook round $round ($mode), job $job, scope: $scope -> $J/$out${delta:+  (delta: $J/$delta)}"
+  fi
+  if [ -n "$brief" ]; then printf '%s\n' "$prompt"; return 0; fi
+  need_claude; mkdir -p "$P2V_HOME/logs"
+  agent_exec "$J" "$prompt" "$P2V_HOME/logs/verify_book_${job}${reader:+_reader}.log"
+}
+
+write_cmd() {
+  need_tools
+  local ch="" job="" brief=""
+  while [ $# -gt 0 ]; do case "$1" in --chapter) ch="${2:-}"; shift 2 ;; --brief) brief=1; shift ;; *) job="$1"; shift ;; esac; done
+  need_job "$job"
+  [[ "$ch" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "usage: p2v write <job> --chapter ch02 [--brief]"; exit 2; }
+  local J="$P2V_JOBS/$job"
+  "$PY" - "$ROOT" "$J" "$ch" <<'PYEOF' || exit 2
+import sys; sys.path.insert(0, sys.argv[1] + '/scripts')
+from bookmd import BookError, read_json
+from check_book import reader_problem
+try: m = read_json(sys.argv[2] + '/book/book.json')
+except BookError as e: sys.exit(f'p2v write: {e}')
+p = reader_problem(m)
+if p: sys.exit(f'p2v write: {p}')
+if sys.argv[3] not in [c['id'] for c in m.get('chapters', [])]: sys.exit(f'p2v write: book.json has no chapter {sys.argv[3]}')
+PYEOF
+  local prompt="You write one chapter ($ch) of the textbook in $J/book. Other chapters are written separately.
+Read: $ROOT/references/textbook.md, then book/book.json (reader, reader_profile, level_sample: match its level and tone; notation and running_example: use these symbols and numbers, no others for the same thing; your chapter's title, plan and points), book/inventory.json (the points of your chapter), book/terms.json (terms defined in earlier chapters may be used, new terms of your chapter must be defined), and the chapter before yours if it exists (tone, symbols, running example). 'grep -n \"^## \" $J/book/ch*.md' lists the sections of the earlier chapters: refer to them with [[sec:id]] instead of explaining a thing twice, and to a chapter that is not written yet with [[ch05]].
+From the source read only the pages your points name (paper/transcribed.txt if present, else paper/paper.txt; paper/pages/p-NNN.jpg).
+Write book/$ch.md, book/claims/$ch.json and your figures (functions for $ch in book/figures.py). Add your terms' entries to book/terms.json. Do not edit other chapters.
+The reader has never seen the source: if it is a lecture or handout, text, captions and figures never speak of it ('the slides show', '원본 강의는', '원본은 ... 라고 적었지만'). Where it is wrong, teach the correct statement only.
+Then run '$ROOT/p2v book $job --chapters $ch' and '$ROOT/p2v check $job --book --chapters $ch', open each page sheet, and fix everything they report.
+Answer in a few lines: sections written, symbols and terms introduced, anything left open."
+  if [ -n "$brief" ]; then printf '%s\n' "$prompt"; return 0; fi
+  need_claude; mkdir -p "$P2V_HOME/logs"
+  agent_exec "$J" "$prompt" "$P2V_HOME/logs/write_${job}_${ch}.log"
+}
+
 verify() {
+  local a; for a in "$@"; do if [ "$a" = --book ]; then verify_book "$@"; return; fi; done
   need_tools
   local scenes="" job="" full="" brief=""
   while [ $# -gt 0 ]; do case "$1" in
@@ -238,18 +330,48 @@ Answer in a few lines: scenes written, anything left open."
 }
 
 run_unattended() {
-  [ $# -ge 1 ] || { echo "usage: p2v run <arxiv link | file.pdf | pdf link> [overrides]"; exit 2; }
+  [ $# -ge 1 ] || { echo "usage: p2v run <arxiv link | file.pdf | pdf link> [overrides]  |  p2v run --topic \"<topic>\" [overrides]"; exit 2; }
   need_tools
   need_claude
-  local src="$1"; shift
+  local src="$1" topic="" note=""; shift
+  if [ "$src" = --topic ]; then
+    topic="${1:-}"; [ -n "$topic" ] || { echo "usage: p2v run --topic \"<topic>\" [overrides]"; exit 2; }
+    shift; src=""
+  fi
   # Fetch here, before the agent starts, so a failed download stops the run early.
-  local out; out=$("$PY" "$ROOT/scripts/fetch_paper.py" "$src") || { echo "$out"; exit 2; }
+  local out id
+  if [ -n "$topic" ]; then
+    out=$("$PY" "$ROOT/scripts/topic.py" topic "$topic") || exit 2
+    echo "$out"; id=$(printf '%s\n' "$out" | sed -n 's/^job: //p')
+    note="This is a topic job without sources yet; the topic is: $topic
+Start with $ROOT/references/topic.md."
+    local P2V_AGENT_TOOLS=",WebSearch,WebFetch"      # finding sources needs the web; no other run gets it
+  else
+  out=$("$PY" "$ROOT/scripts/fetch_paper.py" "$src") || { echo "$out"; exit 2; }
   echo "$out"
-  local id; id=$(printf '%s' "$out" | "$SYSPY" -c "import json,re,sys; t=sys.stdin.read(); m=re.search(r'\{.*?\n\}', t, re.S); print(json.loads(m.group(0))['job'])") \
+  id=$(printf '%s' "$out" | "$SYSPY" -c "import json,re,sys; t=sys.stdin.read(); m=re.search(r'\{.*?\n\}', t, re.S); print(json.loads(m.group(0))['job'])") \
     || { echo "p2v: could not read the job id from the fetch output"; exit 2; }
+  fi
   mkdir -p "$P2V_HOME/logs"; local log="$P2V_HOME/logs/$id.claude.log"
   echo "doc2course: $id via claude  (log: $log)"
-  agent_exec "$P2V_HOME" "/doc2course $id $*" "$log"
+  local stamp="$P2V_HOME/logs/$id.start"; : > "$stamp"
+  local locked="" f; for f in p2v SKILL.md README.md CLAUDE.md "engine/**" "scripts/**" "references/**" "templates/**" "tools/**" "tests/**"; do locked="$locked${locked:+,}Edit(/$ROOT/$f)"; done
+  # The prompt names SKILL.md instead of /doc2course: a clone need not be installed as a skill, and loading it as a plugin would make its
+  # jobs folder read-only for the agent. "unattended": nobody can answer, so step 2 (the dialog) is skipped instead of ending the run.
+  agent_exec "$P2V_HOME" "Read $ROOT/SKILL.md and carry out its whole workflow. Where it says \${CLAUDE_SKILL_DIR}, use $ROOT.
+Input (its \$ARGUMENTS): $id $* unattended
+$note
+Save nothing outside the job, books and videos folders (no notes in your memory folder). Do not change the skill's own files; if one has a fault, work around it in the job and describe the fault in your answer." "$log" --disallowedTools "$locked" || { echo "p2v run: the agent stopped with an error (log: $log)" >&2; exit 1; }
+  # Finished files: textbooks and videos written during this run into the folders where they are delivered.
+  local dirs=("$P2V_OUT" "$P2V_BOOKS" "$P2V_JOBS/$id/build"); [ -f "$src" ] && dirs+=("$(cd "$(dirname "$src")" && pwd)")
+  local made=""; for f in "${dirs[@]}"; do [ -d "$f" ] && made="$made$(find "$f" -maxdepth 1 -newer "$stamp" \( -name '*.pdf' -o -name '*.mp4' \) -exec printf 'made: %s\n' {} \;)
+"; done
+  made=$(printf '%s' "$made" | grep . | sort -u || true)
+  if [ -z "$made" ]; then
+    f="$P2V_JOBS/$id/build/book/book.pdf"; [ "$f" -nt "$stamp" ] && echo "draft, not published: $f" >&2
+    echo "p2v run: finished without a published textbook or video; read the answer above (log: $log)" >&2; exit 1
+  fi
+  printf '%s\n' "$made"
 }
 
 CMD="${1:-help}"; shift || true
@@ -258,18 +380,23 @@ case "$CMD" in
   doctor)  doctor ;;
   paths)   "$SYSPY" "$ROOT/scripts/p2v_paths.py" --shell ;;
   fetch)   need_tools; [ -n "${1:-}" ] || { echo "usage: p2v fetch <arxiv link or id | file.pdf | pdf link> [--job ID] [--type slides|paper|document] [--figures own|unknown]"; exit 2; }; exec "$PY" "$ROOT/scripts/fetch_paper.py" "$@" ;;
-  check)   need_job "${1:-}"; need_tools; exec "$PY" "$ROOT/scripts/check_claims.py" "$@" ;;
+  topic|source) need_tools; exec "$PY" "$ROOT/scripts/topic.py" "$CMD" "$@" ;;
+  check)   need_job "${1:-}"; need_tools
+           case " $* " in *" --book "*) exec "$PY" "$ROOT/scripts/check_book.py" "$@" ;; *) exec "$PY" "$ROOT/scripts/check_claims.py" "$@" ;; esac ;;
+  book)    need_job "${1:-}"; need_tools; exec "$PY" "$ROOT/scripts/book.py" "$@" ;;
+  write)   write_cmd "$@" ;;
   tts)     need_job "${1:-}"; need_tools; exec "$PY" "$ROOT/scripts/tts.py" "$@" ;;
   preview) need_job "${1:-}"; need_tools; exec node "$ROOT/scripts/render.mjs" "$@" --preview ;;
   render)  need_job "${1:-}"; need_tools; exec node "$ROOT/scripts/render.mjs" "$@" ;;
   scenes)  scenes_cmd "$@" ;;
   api)     exec "$SYSPY" "$ROOT/scripts/api.py" "$@" ;;
   verify)  verify "$@" ;;
+  calc)    exec "$SYSPY" "$ROOT/scripts/calc.py" "$@" ;;
   collect) exec node "$ROOT/scripts/collect.mjs" ;;
   gpus)    exec node -e 'import(process.argv[1]).then(m => console.log(m.formatGpus()))' "$ROOT/scripts/gpu.mjs" ;;
   smoke)   smoke "${1:-}" ;;
   test)    "$SYSPY" "$ROOT/tests/test_python.py" && node "$ROOT/tests/test_server.mjs" ;;
   run)     run_unattended "$@" ;;
-  help|-h|--help) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//' ;;
+  help|-h|--help) sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) echo "p2v: unknown command '$CMD' (try: p2v help)"; exit 2 ;;
 esac

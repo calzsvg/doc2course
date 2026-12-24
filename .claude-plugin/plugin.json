@@ -1,9 +1,9 @@
 {
   "name": "doc2course",
-  "description": "Turn a paper, lecture slides or any PDF into a narrated, fact-checked explainer video (1080p MP4, chapters for long videos). Local TTS, no API keys, never uploads.",
+  "description": "Turn a paper, lecture slides, any PDF, or just a topic into a textbook for your level (PDF) and a narrated, fact-checked lecture video (1080p MP4), linked to each other. Local TTS, no API keys, never uploads.",
   "author": { "name": "calzsvg", "url": "https://github.com/calzsvg" },
   "homepage": "https://github.com/calzsvg/doc2course",
   "repository": "https://github.com/calzsvg/doc2course",
   "license": "MIT",
-  "keywords": ["arxiv", "paper", "lecture", "slides", "pdf", "video", "explainer", "tts", "threejs"]
+  "keywords": ["arxiv", "paper", "lecture", "slides", "pdf", "textbook", "video", "explainer", "tts", "threejs"]
 }

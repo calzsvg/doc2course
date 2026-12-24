@@ -20,6 +20,9 @@ page images (`pageImage`) may appear, credited on screen. Lecture slides often c
 else's figure or logo. A video made from someone else's course material is for personal study unless the
 lecturer allows more; say so in the report.
 
+Topic jobs (several sources): draw everything yourself, whatever the licenses. `p2v source --license` records what each source states, and the book lists the
+sources at the end. Only sources that are offered to the public for free by someone entitled to do so; no pirated copies.
+
 Also check:
 - Dataset imagery inside figures (Waymo Open, nuScenes, ...) has its own terms that the paper's CC license may not cover. Avoid.
 - Company names in narration are fine; logos and liveries are not.

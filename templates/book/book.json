@@ -1,0 +1,22 @@
+{
+ "title": "",
+ "subtitle": "",
+ "series": "",
+ "one_line": "",
+ "lang": "ko",
+ "reader": "",
+ "reader_profile": { "source": "", "level": "", "knows": [], "new": [], "goal": "" },
+ "level_sample": "",
+ "notation": {},
+ "running_example": "",
+ "chapters": [
+  { "id": "ch01", "title": "", "plan": "", "points": [] }
+ ],
+ "exercises": true,
+ "source_refs": false,
+ "lectures": [],
+ "no_lecture": {},
+ "allow_numbers": {},
+ "allow_words": {},
+ "credit": ""
+}

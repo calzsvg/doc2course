@@ -1,7 +1,7 @@
 # BRIEF: <job id> <short title>
 
 ## 0. Source + license (from paper/meta.json)
-- Source: arxiv / local / url · doc_type: paper / slides / document · pages:
+- Source: arxiv / local / url / topic (list the sources) · doc_type: paper / slides / document / topic · pages:
 - License: 
 - Figure reuse: (unknown → draw everything yourself; own → page images allowed with credit)
 - Third-party imagery inside the document (textbook figures, screenshots, dataset images, logos): avoid
@@ -12,7 +12,8 @@
 ## 1. One-sentence takeaway
 
 ## 2. Audience, length
-- Audience and what they already know:
+- Level (beginner / standard / advanced / own words) and who decided it (asked / override / unattended):
+- What the reader knows / does not know yet (taught here):
 - Length mode (short / standard / lecture / deep) and target minutes:
 
 ## 3. Page / slide inventory (slides and handouts; papers: sections)
@@ -37,4 +38,8 @@
 
 ## 7. Approximations, opinions, examples, background (must be labeled / justified)
 
-## 8. Open questions for the verifier
+## 8. Source errors and open questions for the verifier
+Lecture material: list errors here only; the video teaches the correct version without mentioning the source.
+| page | what the source says | correct version | scene |
+|---|---|---|---|
+

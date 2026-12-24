@@ -13,6 +13,9 @@ a text layer) and the script/scenes:
   * kind=background needs `basis` (why this is standard knowledge, e.g. "definition in any DB textbook"): context the
                     narration adds beyond the document (lectures need it). Always REVIEW
   * kind=example    needs `on_screen_label` ("example", "예시"): invented values in a worked example. Always REVIEW
+  * kind=book       reuses the textbook claim with the same id (<book job>/book/claims/*.json), so the lecture and the
+                    textbook say the same thing with the same numbers; only `id` and `used_in` are written again
+  * any claim may add `checks` (scripts/calc.py): arithmetic that is recomputed here; a false line is a FAIL
   * coverage     every number in subtitles, narration text, string literals in the job's .js files, and
                  build/onscreen.json (every string the player actually drew; written by `p2v preview`
                  and `p2v render`) is covered by some claim (values / quote / text) or by `allow_numbers`
@@ -21,7 +24,9 @@ Writes build/VERIFY_auto.md. Exit code 1 if anything FAILs. WARNs go to the veri
 import json, os, re, sys, unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from calc import run_checks  # noqa: E402
 from p2v_paths import JOBS  # noqa: E402
+from topic import source_of  # noqa: E402
 
 def norm(s):
     s = unicodedata.normalize('NFKC', s)
@@ -118,9 +123,18 @@ def string_literals(js):
         if re.match(r'^\s*(#|rgba?\(|hsla?\(|/|\.|[\d.]+\s*(px|em|%)?\s*$)', s) or 'px ' in s or 'http' in s: continue
         yield s
 
-def main():
-    if len(sys.argv) < 2: sys.exit(__doc__)
-    job = sys.argv[1]; J = os.path.join(JOBS, job)
+def book_claims(J):
+    """Claims of the textbook in job folder J ({} when there is none)."""
+    d, out = os.path.join(J, 'book', 'claims'), {}
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if f.endswith('.json'):
+            for c in json.load(open(os.path.join(d, f), encoding='utf-8')).get('claims', []): out[c.get('id')] = c
+    return out
+
+def check_sources(J, claims, sent_keys=None, known=()):
+    """Rows (status, id, detail) for every claim: does the source text, table or arithmetic back it?
+    sent_keys: the sentences `used_in` may name (None: the textbook, which cites claims with {c:id} markers).
+    known: ids of claims checked elsewhere that a derived claim may build on."""
     paper_raw = open(os.path.join(J, 'paper', 'paper.txt'), encoding='utf-8').read()
     tpath = os.path.join(J, 'paper', 'transcribed.txt')
     trans_raw = open(tpath, encoding='utf-8').read() if os.path.exists(tpath) else ''
@@ -134,21 +148,26 @@ def main():
             out[int(m.group(1))] = out.get(int(m.group(1)), '') + ' ' + norm(m.group(2))
         return out
     pages, tpages = by_page(paper_raw), by_page(trans_raw)
-    C = json.load(open(os.path.join(J, 'claims.json'), encoding='utf-8'))
-    script = json.load(open(os.path.join(J, 'script.json'), encoding='utf-8'))
-    claims = C.get('claims', [])
-    sent_keys = {f"{s['id']}.{k}" for s in script['scenes'] for k in range(len(s['s']))}
+    mp = os.path.join(J, 'paper', 'meta.json'); meta = json.load(open(mp, encoding='utf-8')) if os.path.exists(mp) else {}
+    topic = meta.get('source') == 'topic'      # several sources joined (scripts/topic.py): a page number says which one
     rows = []  # (status, id, detail)
     seen_ids = set()
     for i, c in enumerate(claims):
         if not c.get('id'): rows.append(('FAIL', f'#{i}', 'claim has no id')); c['id'] = f'#{i}'
         elif c['id'] in seen_ids: rows.append(('FAIL', c['id'], 'duplicate claim id'))
         seen_ids.add(c['id'])
-    ids = {c['id'] for c in claims}
+    ids = {c['id'] for c in claims} | set(known)
     for c in claims:
         k, cid = c.get('kind'), c.get('id')
-        bad_refs = [u for u in c.get('used_in', []) if u not in sent_keys]
+        bad_refs = [u for u in c.get('used_in', []) if u not in sent_keys] if sent_keys is not None else []
         if bad_refs: rows.append(('WARN', cid, f'used_in refers to unknown sentence(s) {bad_refs}'))
+        for ok, text, detail in run_checks(c.get('checks', [])):
+            if not ok: rows.append(('FAIL', cid, f'recomputed and wrong: {text}' + (f'  ({detail})' if detail else '')))
+        if topic and k == 'background':
+            pgs = c.get('pages') or []; bad = [p for p in pgs if source_of(meta, p)[0] is None] if isinstance(pgs, list) and all(type(p) is int for p in pgs) else pgs
+            if bad: rows.append(('FAIL', cid, f'"pages" must be a list of source page numbers (1-{meta.get("pages")}), got {bad}'))
+            elif not pgs and not c.get('unsourced'): rows.append(('WARN', cid, 'background without a source: add "pages": [the source pages that say it], or "unsourced": "reason"'))
+        if topic and k == 'quote' and c.get('page') is None: rows.append(('WARN', cid, 'quote without "page": in a topic job the page says which source it comes from'))
         if k == 'quote':
             q = norm(c.get('quote', ''))
             if len(q) < 8: rows.append(('FAIL', cid, 'quote missing or too short to verify')); continue
@@ -200,6 +219,34 @@ def main():
             rows.append(('REVIEW' if c.get('on_screen_label') else 'WARN', cid, 'worked example' + ('' if c.get('on_screen_label') else ': not labeled on screen as an example')))
         else:
             rows.append(('FAIL', cid, f'unknown kind {k}'))
+    return rows
+
+def claim_numbers(c):
+    """Every number a claim vouches for."""
+    out = set()
+    for v in c.get('values', []): out.update(nums(str(v)))
+    for f in ('quote', 'text', 'row', 'derivation', 'table'): out.update(nums(c.get(f, '')))
+    for t in c.get('checks', []): out.update(nums(str(t)))
+    return out
+
+def main():
+    if len(sys.argv) < 2: sys.exit(__doc__)
+    job = sys.argv[1]; J = os.path.join(JOBS, job)
+    C = json.load(open(os.path.join(J, 'claims.json'), encoding='utf-8'))
+    script = json.load(open(os.path.join(J, 'script.json'), encoding='utf-8'))
+    claims, taken, lost, BJ = C.get('claims', []), [], [], os.path.join(JOBS, str(script.get('book') or job))
+    if any(c.get('kind') == 'book' for c in claims):
+        shared = book_claims(BJ)      # the textbook's claims, looked up in the textbook job's own source
+        for c in claims:
+            if c.get('kind') != 'book': continue
+            if c.get('id') not in shared: lost.append(c.get('id')); continue
+            taken.append({**shared[c['id']], 'used_in': c.get('used_in', []), 'on_screen_label': c.get('on_screen_label') or shared[c['id']].get('on_screen_label')})
+        claims = [c for c in claims if c.get('kind') != 'book']
+    sent_keys = {f"{s['id']}.{k}" for s in script['scenes'] for k in range(len(s['s']))}
+    rows = check_sources(J, claims, sent_keys, known=[c['id'] for c in taken])
+    if taken: rows += check_sources(BJ, taken, sent_keys, known=shared)
+    claims = claims + taken
+    rows += [('FAIL', i, 'kind "book", but the textbook has no claim with this id') for i in lost]
     # coverage
     allowed = set()
     for k in C.get('allow_numbers', {}):
@@ -208,15 +255,12 @@ def main():
     failed = {r[1] for r in rows if r[0] == 'FAIL'}   # a failed claim cannot vouch for a number
     for c in claims:
         if c['id'] in failed: continue
-        for v in c.get('values', []): covered.update(nums(str(v)))
-        for f in ('quote', 'text', 'row', 'derivation', 'table'): covered.update(nums(c.get(f, '')))
+        covered.update(claim_numbers(c))
     # numbers each sentence's own claims vouch for (claims list the sentences they back in `used_in`)
     by_sent = {}
     for c in claims:
         if c['id'] in failed: continue
-        ns = set()
-        for v in c.get('values', []): ns.update(nums(str(v)))
-        for f in ('quote', 'text', 'row', 'derivation', 'table'): ns.update(nums(c.get(f, '')))
+        ns = claim_numbers(c)
         for u in c.get('used_in', []): by_sent.setdefault(u, set()).update(ns)
     shown = []
     for s in script['scenes']:

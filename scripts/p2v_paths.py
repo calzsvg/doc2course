@@ -5,11 +5,11 @@
   TOOLS  .venv, models/, node_modules/ (about 1 GB, slow to rebuild)
            plugin install  ~/.claude/plugins/data/<plugin>-<marketplace>/   (survives updates, removed on uninstall)
            otherwise       ROOT/.tools/                                     (git-ignored, survives git pull)
-  WORK   jobs/ and videos/
+  WORK   jobs/, videos/ and books/
            ROOT inside an agent's home (installed skill)                    ~/doc2course/
              ~/.claude/ (Claude Code plugin or ~/.claude/skills)
            otherwise (a development clone)                                  ROOT
-  Overrides: P2V_TOOLS, P2V_HOME (work dir), P2V_JOBS, P2V_OUT (videos)
+  Overrides: P2V_TOOLS, P2V_HOME (work dir), P2V_JOBS, P2V_OUT (videos), P2V_BOOKS
 
   python3 scripts/p2v_paths.py           # human-readable
   python3 scripts/p2v_paths.py --shell   # export lines (used by ./p2v)
@@ -46,10 +46,12 @@ INSTALLED = any(_under(ROOT, h) for h in AGENT_HOMES)
 WORK = _env('P2V_HOME', os.path.join(_HOME, 'doc2course') if INSTALLED else ROOT)
 JOBS = _env('P2V_JOBS', os.path.join(WORK, 'jobs'))
 VIDEOS = _env('P2V_OUT', os.path.join(WORK, 'videos'))
+BOOKS = _env('P2V_BOOKS', os.path.join(WORK, 'books'))    # finished textbooks that have no local source PDF to sit next to
 MODELS = os.path.join(TOOLS, 'models')
 
 if __name__ == '__main__':
-    vals = [('P2V_ROOT', ROOT), ('P2V_TOOLS', TOOLS), ('P2V_HOME', WORK), ('P2V_JOBS', JOBS), ('P2V_OUT', VIDEOS)]
+    vals = [('P2V_ROOT', ROOT), ('P2V_TOOLS', TOOLS), ('P2V_HOME', WORK), ('P2V_JOBS', JOBS), ('P2V_OUT', VIDEOS),
+            ('P2V_BOOKS', BOOKS)]
     for k, v in vals:
         if '--shell' in sys.argv:
             print("export %s='%s'" % (k, v.replace("'", "'\\''")))

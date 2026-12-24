@@ -1,0 +1,81 @@
+/* Print style of the textbook (A4). scripts/book_pdf.mjs prints it with headless Chromium; page boxes hold the page number
+   and the running chapter title (one named page per chapter, added by scripts/bookmd.py). */
+:root { --ink: #1f2933; --gray: #66727f; --line: #d6dce2; --teal: #14748c; --w: 170mm; }
+@page { size: A4; margin: 21mm 20mm 20mm; @top-left { font: 500 8.5pt "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR", sans-serif; color: #66727f; }
+        @bottom-center { font: 500 9pt "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR", sans-serif; color: #66727f; } }
+@page cover { margin: 0; @top-left { content: none; } @bottom-center { content: none; } }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html { font-size: 10.6pt; }
+body { margin: 0; color: var(--ink); font-family: "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; line-height: 1.72;
+       word-break: keep-all; overflow-wrap: break-word; }
+main { width: var(--w); margin: 0 auto; }
+p { margin: 0 0 .72em; orphans: 3; widows: 3; }
+a { color: inherit; text-decoration: none; }
+a.ref { color: var(--teal); font-weight: 600; white-space: nowrap; }
+a[href^="http"] { color: var(--teal); }
+strong { font-weight: 700; }
+mark { background: linear-gradient(transparent 58%, #ffe58a 58%); color: inherit; padding: 0 .08em; }
+code { font: .88em/1.5 "SF Mono", Menlo, Consolas, "Noto Sans Mono CJK KR", monospace; background: #f1f3f5; border-radius: 3px; padding: .08em .3em; }
+pre { background: #f6f8fa; border: 1px solid var(--line); border-radius: 6px; padding: .7em .9em; margin: .7em 0 1em; line-height: 1.5; white-space: pre; break-inside: avoid; }
+pre code { background: none; padding: 0; font-size: 8.9pt; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 1.4em 0; }
+ul, ol { margin: .1em 0 .8em; padding-left: 1.45em; } li { margin: .18em 0; } li > ul, li > ol { margin: .1em 0 .2em; }
+li::marker { color: var(--teal); font-weight: 600; }
+blockquote { margin: .8em 0; padding: .1em 0 .1em 1em; border-left: 3px solid var(--line); color: #3b4753; }
+.bad { color: #c23b3b; } .anchor { position: relative; }
+
+.cover { page: cover; break-after: page; width: 210mm; height: 296.5mm; margin: 0 calc((var(--w) - 210mm) / 2); padding: 62mm 26mm 24mm; background: linear-gradient(180deg, #eef6f8, #fff 70%); position: relative; }
+.cover .ck { color: var(--teal); font-weight: 700; font-size: 11pt; letter-spacing: .02em; min-height: 1.6em; }
+.cover h1 { font-size: 29pt; line-height: 1.32; margin: .3em 0 .35em; font-weight: 800; letter-spacing: -.01em; }
+.cover .sub { font-size: 14pt; color: #3b4753; margin: 0; }
+.cover .rule { height: 4px; width: 46mm; background: var(--teal); margin: 11mm 0 9mm; border-radius: 2px; }
+.cover .one { font-size: 12.5pt; line-height: 1.75; max-width: 145mm; }
+.cover dl { margin: 12mm 0 0; display: grid; grid-template-columns: auto 1fr; gap: .3em 1.2em; font-size: 10.5pt; } .cover dt { color: var(--teal); font-weight: 700; } .cover dd { margin: 0; }
+.cover .credit { position: absolute; left: 26mm; right: 26mm; bottom: 20mm; color: var(--gray); font-size: 8.8pt; }
+
+.toc { break-after: page; } .toc h1 { font-size: 20pt; margin: 0 0 .8em; }
+.toc a { display: flex; align-items: baseline; } .toc a > span:first-child { max-width: 86%; } .toc i { flex: 1; border-bottom: 1px dotted #b7c0c8; margin: 0 .6em; transform: translateY(-.25em); }
+.toc .t1 { font-weight: 700; margin-top: .75em; break-after: avoid; } .toc .t2 { padding-left: 1.6em; font-size: .96em; color: #3b4753; } .toc .tn { color: var(--teal); margin-right: .65em; }
+.pg { font-variant-numeric: tabular-nums; min-width: 1.8em; text-align: right; display: inline-block; }
+
+.ch { break-before: page; }
+.toc + .ch, .extra + .extra { break-before: auto; }
+.extra + .extra { margin-top: 14mm; } .extra h1 { font-size: 17pt; margin: 0; } .extra header { padding-bottom: .5em; break-after: avoid; break-inside: avoid; }
+.ch header { margin: 0 0 1.5em; padding-bottom: 1em; border-bottom: 3px solid var(--teal); }
+.cn { color: var(--teal); font-weight: 800; font-size: 12pt; }
+.ch h1 { font-size: 21pt; line-height: 1.36; margin: .1em 0 .45em; font-weight: 800; letter-spacing: -.01em; }
+.lead { color: #3b4753; font-size: 11.4pt; } .lead p { margin: 0 0 .3em; }
+h2 { font-size: 15pt; line-height: 1.42; margin: 1.75em 0 .6em; font-weight: 800; break-after: avoid; } h2 .num { color: var(--teal); margin-right: .55em; }
+h3 { font-size: 12.2pt; margin: 1.35em 0 .4em; color: var(--teal); font-weight: 700; break-after: avoid; }
+h4 { font-size: 10.8pt; margin: 1.1em 0 .3em; break-after: avoid; }
+.ch header + h2, .box > .bh + p { margin-top: 0; }
+.lecs { margin: -.25em 0 .8em; break-after: avoid; display: flex; flex-wrap: wrap; gap: .4em; } header .lecs { margin: .5em 0 0; }
+.lec { font-size: 8.8pt; font-weight: 600; color: #3a5a8c; background: #eaf0fa; border-radius: 99px; padding: .12em .8em .12em 1.75em; position: relative; }
+.lec::before { content: ""; position: absolute; left: .8em; top: 50%; transform: translateY(-50%); border: .34em solid transparent; border-left: .55em solid #3a5a8c; border-right: 0; }
+.src { font-size: 7.8pt; color: var(--gray); border: 1px solid var(--line); border-radius: 3px; padding: 0 .35em; white-space: nowrap; vertical-align: .08em; font-weight: 400; }
+
+.eq { display: flex; align-items: center; margin: -.55em 0 .4em; padding: .55em 0; break-inside: avoid; } .eq .m { flex: 1; text-align: center; min-width: 0; } .eq .katex-display { margin: 0; } .eqn { color: var(--gray); margin-left: 1em; }
+.katex { font-size: 1.06em; } .katex .hangul_fallback, .katex .cjk_fallback { font-family: "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR", sans-serif; font-size: .94em; } .katex .tail { font-family: "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; font-size: .9434em; }
+figure { margin: 1.1em 0 1.25em; break-inside: avoid; text-align: center; } figure .pic { margin: 0 auto; } figure svg, figure img { max-width: 100%; height: auto; display: inline-block; }
+.pic[style] svg, .pic[style] img { width: 100%; }
+figcaption { font-size: 9.2pt; color: #4a5662; margin-top: .55em; line-height: 1.55; } figcaption b, caption b { color: var(--teal); margin-right: .35em; }
+table { border-collapse: collapse; margin: .8em 0 1.2em; font-size: 9.6pt; line-height: 1.5; max-width: 100%; } table.short { break-inside: avoid; }
+caption { caption-side: bottom; font-size: 9.2pt; color: #4a5662; padding-top: .55em; text-align: left; }
+th { background: #e7f1f4; font-weight: 700; } th, td { border: 1px solid var(--line); padding: .36em .7em; text-align: left; vertical-align: top; } .c { text-align: center; } .r { text-align: right; }
+tr { break-inside: avoid; } thead { display: table-header-group; }
+table.gloss, table.wide { width: 100%; } table.gloss td:first-child { width: 28%; } small { color: var(--gray); }
+ol.sources li { margin: 0 0 3mm; break-inside: avoid; } ol.sources a { color: inherit; overflow-wrap: anywhere; }
+
+.box { margin: 1em 0 1.2em; padding: .75em 1.1em .5em; border-radius: 7px; border-left: 4px solid var(--c); background: var(--b); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.box.whole { break-inside: avoid; } .bh { break-after: avoid; margin-bottom: .35em; font-weight: 700; } .bk { color: var(--c); font-weight: 800; margin-right: .35em; } .box > :last-child { margin-bottom: .3em; }
+.box table { background: #fff; }
+.analogy { --c: #b07d00; --b: #fdf6df; } .key { --c: #2a7d4f; --b: #e8f5ed; } .warn { --c: #bb3a3a; --b: #fcecec; } .start { --c: #5560b8; --b: #eef0fb; }
+.example { --c: #14748c; --b: #eef6f8; } .note { --c: #66727f; --b: #f4f6f8; } .summary { --c: #2a7d4f; --b: #f0f7f3; } .exercise { --c: #b8590f; --b: #fdf3e9; }
+.example ol { list-style: none; padding-left: 0; counter-reset: st; } .example > ol > li { counter-increment: st; position: relative; padding-left: 2.1em; margin: .45em 0; }
+.example > ol > li::before { content: counter(st); position: absolute; left: 0; top: .16em; width: 1.5em; height: 1.5em; border-radius: 50%; background: var(--c); color: #fff; font: 700 .82em/1.5em "Apple SD Gothic Neo", sans-serif; text-align: center; }
+.ans { margin: 0 0 1.4em; break-inside: avoid; } .ans .qn { display: block; margin-bottom: .15em; color: #b8590f; font-weight: 800; }
+/* "문제 3-1" fits in the left margin; longer labels ("Exercise 3-1") sit on their own line above the solution */
+.ans:lang(ko) { padding-left: 5.2em; position: relative; } .ans:lang(ko) .qn { position: absolute; left: 0; top: 0; margin: 0; }
+
+@media screen { body { background: #e9edf0; } main { background: #fff; width: 210mm; padding: 0 20mm; } .cover { margin: 0 -20mm; } .ch { padding: 14mm 0 4mm; } .toc { padding-top: 14mm; } }
+@media screen and (max-width: 760px) { html { font-size: 12pt; } main { width: auto; padding: 0 5vw; } .cover { width: auto; margin: 0 -5vw; height: auto; padding: 20vw 6vw; } .cover .credit { position: static; margin-top: 2em; } table { display: block; overflow-x: auto; } pre, .eq .m { overflow-x: auto; } }

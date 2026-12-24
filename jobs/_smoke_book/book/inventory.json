@@ -1,0 +1,4 @@
+{ "pages": [
+ { "page": 1, "kind": "content", "points": [ { "id": "1.1", "text": "the mean is the sum divided by the number of values" } ] },
+ { "page": 2, "kind": "content", "points": [ { "id": "2.1", "text": "the variance is the average squared distance from the mean" } ] }
+] }

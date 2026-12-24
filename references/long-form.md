@@ -33,13 +33,14 @@ Per chapter (ids are examples; scene ids must be unique across the whole script)
 | `ch2_sum` | `recapList` (1-3 items) | what to remember from this chapter |
 
 Whole video: `title` → `agenda` (`chapterCard` with `current: 0`
-or a custom overview) → chapters → `recap` (`recapList`) → `end` (`endCard` with the source credit).
+or a custom overview) → chapters → `recap` (`recapList`) → `end` (`endCard`; source credit for papers and
+wherever a license requires it).
 
 Writing rules:
 - One idea per sentence; each sentence has a visual beat (`S.P(k)`). 2-6 sentences per scene; split longer scenes.
 - Do not read slide bullets aloud. Say what the slide means and why; the screen shows the structure.
-- Name the slide/page when it helps the viewer follow along with the original ("on the join slide").
-  Page numbers spoken or shown are numbers: cover them with `allow_numbers` ("page reference").
+- Lecture material: never refer to the slides or handout (see "The deck stays invisible"). Papers: a section, figure or
+  table may be named; numbers in such references need `allow_numbers` ("paper reference").
 - Worked examples: use small, checkable values; every invented value is an `example` claim; the scene shows the
   `on_screen_label` ("example", "예시"). The verifier recomputes the example.
 - Background the document assumes (e.g. what a primary key is, in a lecture on joins) may be explained briefly as a
@@ -56,6 +57,20 @@ A lecture video replaces the lecture *and* the slides, so it must say more than 
   with small checkable values, the common mistake, and how this connects to the previous and next topic.
 - A slide that only shows a figure (datapath, circuit, state diagram, table) gets a walk-through of each part.
 - "Mentioned briefly" is not coverage: a point is covered when the viewer could explain it after watching.
+
+## The deck stays invisible
+Applies to lecture slides and handouts, unless the user asks for a video that follows along with the deck. The viewer has
+never seen the source, so nothing they hear or see (subtitles, TTS, labels, headers, cards) may point to it:
+- No slide or page numbers, "the slide shows/says", "슬라이드", "강의 자료", "원본", nor indirect hints ("the condition in
+  brackets", "redrawn", a bare "보여 줘요" with no subject). Describe what is on the video's own screen instead.
+- Deck errors: teach only the correct statement. No correction label, no "the slide says X, correct is Y" box. Record
+  each error in BRIEF.md section 8 (page, what it says, correct version, scene) so the verifier can check it. A common
+  misconception may be discussed when it is useful by itself, worded as a misconception.
+- When a sentence loses its "the slide says", check that it is true as a plain statement; add the missing condition.
+- The narrator's own summary or view is labeled "Takeaway" (Korean: "정리", spoken as "정리할게요", varied), not
+  "narrator's interpretation" ("해설자의 해석").
+- Claims and BRIEF.md keep their page numbers; they are internal. A credit required by a license, or for a `pageImage`
+  the user allowed, still goes on screen.
 
 ## Lecture slides specifics
 - Many decks are images (screenshots, scanned handouts, terminal output). Read the page images; transcribe text-less

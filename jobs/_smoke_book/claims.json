@@ -1,0 +1,1 @@
+{ "claims": [ { "id": "e_mean", "kind": "book", "used_in": ["ch1.0"] }, { "id": "e_var", "kind": "book", "used_in": ["ch2.0"] } ], "allow_numbers": {} }

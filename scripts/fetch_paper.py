@@ -165,13 +165,17 @@ def compact(pages):
         out.append(str(pages[i]) if i == j else f'{pages[i]}-{pages[j]}'); i = j + 1
     return ', '.join(out)
 
-def finish(J, P, pdf_bytes, meta):
-    """Write the PDF, its text, page images and meta.json into a job; copy the job skeleton if new."""
-    os.makedirs(P, exist_ok=True)   # only now: a failed download leaves no half-made job behind
+def skeleton(J):
+    """Copy the job templates that the job does not have yet."""
     tpl = os.path.join(ROOT, 'templates', 'job')
     for f in os.listdir(tpl):
         if not os.path.exists(os.path.join(J, f)):
             shutil.copy(os.path.join(tpl, f), os.path.join(J, f))
+
+def finish(J, P, pdf_bytes, meta):
+    """Write the PDF, its text, page images and meta.json into a job; copy the job skeleton if new."""
+    os.makedirs(P, exist_ok=True)   # only now: a failed download leaves no half-made job behind
+    skeleton(J)
     pdf_path = os.path.join(P, 'paper.pdf')
     with open(pdf_path, 'wb') as f: f.write(pdf_bytes)
     txt = extract_text(pdf_path)
@@ -208,10 +212,9 @@ def finish(J, P, pdf_bytes, meta):
 
 # ---------- sources ----------
 
-def fetch_arxiv(src, job_override=None):
+def arxiv_doc(src):
+    """(meta, pdf bytes) of an arXiv paper."""
     aid, ver, job = parse_id(src)
-    job = job_override or job
-    J = os.path.join(JOBS, job); P = os.path.join(J, 'paper')
     abs_url = f'https://arxiv.org/abs/{aid}{ver}'   # a pinned version (v2) stays pinned; otherwise the latest
     page = get(abs_url).decode('utf-8', 'replace')
     meta_tag = lambda n: [html.unescape(m) for m in re.findall(rf'<meta name="{n}" content="([^"]*)"', page)]
@@ -228,7 +231,12 @@ def fetch_arxiv(src, job_override=None):
     if not meta['title']: sys.exit(f'{abs_url} has no paper metadata (wrong id?)')
     pdf = get(meta['pdf_url'])
     if not pdf.startswith(b'%PDF'): sys.exit(f'{meta["pdf_url"]} did not return a PDF (rate limit or withdrawn paper?)')
-    finish(J, P, pdf, meta)
+    return meta, pdf
+
+def fetch_arxiv(src, job_override=None):
+    meta, pdf = arxiv_doc(src)
+    meta['job'] = job_override or meta['job']
+    J = os.path.join(JOBS, meta['job']); finish(J, os.path.join(J, 'paper'), pdf, meta)
 
 def fetch_file(src, kind, job_override=None, doc_type=None, figures='unknown'):
     if kind == 'local':

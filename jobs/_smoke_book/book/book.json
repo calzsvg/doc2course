@@ -1,0 +1,7 @@
+{
+ "title": "평균과 분산", "subtitle": "교재 도구 시험", "series": "doc2course", "one_line": "평균은 가운데를, 분산은 퍼진 정도를 알려 줘요.", "lang": "ko",
+ "reader": "사칙연산을 아는 사람", "reader_profile": { "source": "unattended", "level": "beginner", "knows": ["사칙연산"], "new": ["평균", "분산"] },
+ "level_sample": "세 사람이 가진 사탕을 똑같이 나누면 한 사람에게 몇 개씩 돌아갈까요? 그 개수가 평균이에요.",
+ "chapters": [ { "id": "ch01", "points": ["1.1", "2.1"] } ],
+ "lectures": [ { "job": "_smoke_book", "title": "" } ]
+}

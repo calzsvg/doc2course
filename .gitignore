@@ -6,10 +6,13 @@ jobs/*
 !jobs/2610.30340/
 !jobs/_smoke/
 !jobs/_smoke_ko/
+!jobs/_smoke_book/
 jobs/*/build/
+jobs/*/book/figures/*.svg
 jobs/*/paper/paper.pdf
 .DS_Store
 logs/
 __pycache__/
 local/
 videos/
+books/

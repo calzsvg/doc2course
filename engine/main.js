@@ -54,6 +54,24 @@ const CHAPTERS = [];
 }
 window.CHAPTERS = CHAPTERS;
 
+// Textbook sections: a scene with "sec": "<section id>" (until the next scene with a "sec"; "" ends it;
+// a list for several sections) shows the number of
+// that section next to the chapter heading. The numbers come from the built textbook (`p2v book` writes sections.json),
+// in this job or in the job named by script.json "book". style.bookTag: false turns the tag off.
+const SECTAG = {};
+if ((SCRIPT.scenes || []).some(s => s.sec) && STYLE.bookTag !== false) {
+  const r = await fetch(`/jobs/${encodeURIComponent(SCRIPT.book || JOB)}/build/book/sections.json`, { cache: 'no-store' });
+  if (!r.ok) throw new Error('script.json links scenes to a textbook ("sec"), but its build/book/sections.json is missing: run p2v book first');
+  const book = await r.json(); let cur = [];
+  for (const s of SCRIPT.scenes) {
+    if (s.sec !== undefined) cur = [s.sec].flat().filter(Boolean);
+    const gone = cur.find(id => !book.sections[id]);
+    if (gone) throw new Error(`scene ${s.id}: the textbook has no section "${gone}"`);
+    const nums = cur.map(id => book.sections[id].num).filter(Boolean);
+    if (nums.length) SECTAG[s.id] = `${book.label} ${nums.join(', ')}`;
+  }
+}
+
 function bg2d() {
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
   ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.035)'; ctx.lineWidth = 1;
@@ -101,11 +119,21 @@ export function renderAt(T) {
   if (lab) chip(ctx, lab, 60, 92, '#ffffff', eo(seg(t, .2, .7)), 28);
   subtitle(sc, t);
   rrect(ctx, 0, H - 6, Math.round(W * T / TOTAL), 6, 0, C.green, null, 0, .9);   // whole pixels: an anti-aliased tip can differ by render order
+  let headed = 0;   // width taken by the chapter heading, so the textbook tag sits left of it
   if (CHAPTERS.length > 1) {
     for (const c of CHAPTERS.slice(1)) rrect(ctx, Math.round(W * c.start / TOTAL) - 1, H - 6, 3, 6, 0, '#ffffff', null, 0, .55);
     let cur = null; for (const c of CHAPTERS) if (T >= c.start) cur = c;
-    if (cur && cur.first !== sc.id && STYLE.chapterHeading !== false)
+    if (cur && cur.first !== sc.id && STYLE.chapterHeading !== false) {
+      ctx.save(); ctx.font = `700 22px ${FONT}`; headed = Math.min(760, ctx.measureText(cur.title).width) + 22; ctx.restore();
       txt(ctx, cur.title, W - 60, 52, { size: 22, weight: 700, align: 'right', color: C.gray, alpha: .9 * eo(seg(t, .2, .7)), maxW: 760 });
+    }
+  }
+  const tag = SECTAG[sc.id];
+  if (tag) {   // numbered by the textbook build, not by the script: left out of the on-screen number check
+    const rec = REC, a = eo(seg(t, .2, .7)); REC = false;
+    ctx.save(); ctx.font = `700 19px ${FONT}`; const w = ctx.measureText(tag).width + 26, x = W - 60 - headed - w; ctx.restore();
+    rrect(ctx, x, 27, w, 34, 17, 'rgba(110,160,220,.16)', 'rgba(140,185,240,.55)', 1.5, a);
+    txt(ctx, tag, x + w / 2, 51, { size: 19, weight: 700, align: 'center', color: '#b9d4f5', alpha: a }); REC = rec;
   }
   const fade = Math.max(i === 0 ? 1 - seg(t, 0, .6) : 1 - seg(t, 0, .35), seg(t, sc.dur - .3, sc.dur));
   if (fade > 0) { ctx.save(); ctx.globalAlpha = fade; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore(); }

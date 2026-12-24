@@ -1,0 +1,6 @@
+
+=== page 1 ===
+Mean and variance
+The mean is the sum of the values divided by their number.
+=== page 2 ===
+The variance is the average of the squared distances from the mean.

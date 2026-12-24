@@ -1,12 +1,12 @@
 {
   "name": "calzsvg",
-  "description": "doc2course: documents in, explainer videos out (fork of SunandBean/paper2video)",
+  "description": "doc2course: documents in, textbooks and lecture videos out (fork of SunandBean/paper2video)",
   "owner": { "name": "calzsvg", "url": "https://github.com/calzsvg" },
   "plugins": [
     {
       "name": "doc2course",
       "source": "./",
-      "description": "Paper, lecture slides or any PDF in; narrated, fact-checked explainer video out"
+      "description": "Paper, lecture slides, any PDF or just a topic in; a textbook for your level and a linked, fact-checked lecture video out"
     }
   ]
 }
