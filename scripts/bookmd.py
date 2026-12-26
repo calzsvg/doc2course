@@ -15,14 +15,14 @@ BOXES = ('analogy', 'key', 'warn', 'start', 'example', 'note', 'summary', 'exerc
 LABELS = {
     'ko': {'analogy': '일상 비유', 'key': '핵심', 'warn': '헷갈리기 쉬운 부분', 'start': '시작 전에', 'example': '예제', 'note': '더 알아보기',
            'summary': '핵심 정리', 'exercise': '스스로 확인하기', 'answer': '풀이', 'fig': '그림 {}', 'tab': '표 {}', 'eq': '식 ({})', 'ex': '예제 {}',
-           'q': '문제 {}', 'sec': '{}절', 'ch': '{}장', 'toc': '차례', 'glossary': '용어 정리', 'answers': '문제 풀이', 'lecture': '강의',
+           'q': '문제 {}', 'sec': '{}절', 'ch': '{}장', 'part': '{}강', 'toc': '차례', 'glossary': '용어 정리', 'answers': '문제 풀이', 'lecture': '강의',
            'lectures': '강의와 함께 보기', 'section': '교재', 'time': '강의 시각', 'level': '대상 독자', 'src': '원문 {}쪽', 'page': '쪽', 'term': '용어', 'meaning': '뜻',
-           'nolecture': '교재에서만 다룸', 'sources': '참고 자료', 'pp': '{}쪽', 'read': '{} 확인'},
+           'nolecture': '교재에서만 다룸', 'sources': '참고 자료', 'pp': 'PDF {}쪽', 'read': '{} 확인'},
     'en': {'analogy': 'Everyday analogy', 'key': 'Key point', 'warn': 'Easy to confuse', 'start': 'Before you start', 'example': 'Example', 'note': 'Going further',
            'summary': 'Summary', 'exercise': 'Check yourself', 'answer': 'Solution', 'fig': 'Figure {}', 'tab': 'Table {}', 'eq': 'Equation ({})', 'ex': 'Example {}',
-           'q': 'Exercise {}', 'sec': 'Section {}', 'ch': 'Chapter {}', 'toc': 'Contents', 'glossary': 'Glossary', 'answers': 'Solutions', 'lecture': 'Lecture',
+           'q': 'Exercise {}', 'sec': 'Section {}', 'ch': 'Chapter {}', 'part': 'Lecture {}', 'toc': 'Contents', 'glossary': 'Glossary', 'answers': 'Solutions', 'lecture': 'Lecture',
            'lectures': 'Reading along with the lecture', 'section': 'Book', 'time': 'Lecture time', 'level': 'For', 'src': 'source p. {}', 'page': 'page', 'term': 'Term', 'meaning': 'Meaning',
-           'nolecture': 'book only', 'sources': 'Sources', 'pp': 'p. {}', 'read': 'read {}'}}
+           'nolecture': 'book only', 'sources': 'Sources', 'pp': 'PDF p. {}', 'read': 'read {}'}}
 LEVELS = ('beginner', 'standard', 'advanced', 'custom')
 
 MARK = re.compile(r'[ \t]?\{(c|p|def):\s*([^{}]+?)\s*\}')
@@ -60,7 +60,7 @@ def _split_row(l):
     back = lambda c: re.sub(r'\x01(\d+)\x01', lambda m: held[int(m.group(1))], c).replace('\x02', '|').strip()
     return [back(c) for c in l.split('|')]
 
-SEP = re.compile(r'^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$')
+SEP = re.compile(r'^(?=.*(?:\||--))\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$')
 
 def _starts_block(lines, i):
     l = lines[i]
@@ -327,13 +327,25 @@ def lecture_links(book, jobs_dir):
     return {'by_section': by, 'lectures': lec, 'problems': prob}
 
 def clock(sec):
-    s = int(sec); return f'{s // 3600}:{s // 60 % 60:02d}:{s % 60:02d}' if s >= 3600 else f'{s // 60}:{s % 60:02d}'
+    s = int(sec + .5); return f'{s // 3600}:{s // 60 % 60:02d}:{s % 60:02d}' if s >= 3600 else f'{s // 60}:{s % 60:02d}'
 
 def at_url(url, sec):
     if not url: return ''
     return url + ('&' if '?' in url else '?') + f't={int(sec)}'
 
 # ---------- HTML ----------
+
+JOSA_PAIRS = [('은', '는'), ('이', '가'), ('을', '를'), ('과', '와'), ('으로', '로'), ('이에요', '예요'), ('이라', '라')]   # after a final consonant / after a vowel
+JOSA = r'(?:이에요|예요|(?:은|는|을|를|이|가)(?![가-힣])|(?:과|와)(?=[는도의]|[^가-힣]|$)|(?:으로|로)(?=[는도]|부터|[^가-힣]|$)|(?:이라|라)(?=[고는서면]|[^가-힣]|$))'
+
+def josa(label, p):
+    """The particle p in the form that fits the way the label is read ("식 (2.2)" ends in 이, "그림 4-3" in 삼)."""
+    end = re.sub(r'[^0-9가-힣]', '', label)[-1:]
+    if not p or not end: return p
+    final = {'0': 21, '1': 8, '3': 16, '6': 1, '7': 8, '8': 8}.get(end, 0) if end.isdigit() else (ord(end) - 0xAC00) % 28      # 8 is ㄹ
+    for closed, open_ in JOSA_PAIRS:
+        if p in (closed, open_): return open_ if not final or (closed == '으로' and final == 8) else closed
+    return p
 
 class Html:
     def __init__(self, book, links=None, pages=None):
@@ -353,7 +365,8 @@ class Html:
             i2 = i if i in self.b['refs'] else i[4:] if i.startswith('sec:') and i[4:] in self.b['refs'] else i
             if i2 not in self.b['refs']: self.errors.append(f'{self.ch["id"]}.md line {line}: [[{i}]] points to nothing'); return hold(f'<b class="bad">[[{esc(i)}]]</b>')
             return hold(f'<a class="ref" href="#{esc(i2)}">{esc(self.b["refs"][i2])}</a>')
-        s = re.sub(r'\[\[([^\]]+)\]\]', ref, s)
+        # the number is computed here, so the Korean particle after it is chosen here too ("표 4-3으로", "표 4-2로")
+        s = re.sub(r'\[\[([^\]]+)\]\](' + JOSA + ')?', lambda m: ref(m) + josa(self.b['refs'].get(m.group(1).strip()) or self.b['refs'].get(m.group(1).strip()[4:], ''), m.group(2) or ''), s)
         s = re.sub(r'\[([^\]]+)\]\((https?://[^)\s]+)\)', lambda m: hold(f'<a href="{esc(m.group(2))}">') + m.group(1) + hold('</a>'), s)
         s = esc(s)
         s = re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', s, flags=re.S)
@@ -446,23 +459,41 @@ class Html:
     def blocks(self, bs): return ''.join(self.block(b) for b in bs)
     def pg(self, i): return f'<span class="pg">{self.pages.get(i, "000")}</span>'
 
+    def used_pages(self):
+        """Joined pages behind the one chapter of a split book (its points and claims); None for a whole book."""
+        if not self.b.get('part'): return None
+        ch = next(c for c in self.b['chapters'] if not c.get('hidden')); ids = set(ch['spec'].get('points', [])); out = set()
+        for t in self.b['inventory'].get('topics', []):
+            for p in t.get('points', []):
+                if p['id'] in ids: out |= set(p.get('pages', []))
+        for b, _ in walk(ch['blocks'] + ([ch['lead']] if ch['lead'] else [])):
+            for c in b['marks']['c']:
+                c = self.cid.get(c, {}); out |= set(c.get('pages', [])) | ({int(c['page'])} if str(c.get('page', '')).isdigit() else set())
+        return out
+
     def source_list(self):
         """What a book made from a topic rests on: one entry per document, with the pages that were used."""
         docs, L = {}, self.L
-        for s in self.b['sources']: docs.setdefault(s['origin'], {**s, 'orig_pages': []})['orig_pages'] += s['orig_pages']
+        used = self.used_pages()
+        for s in self.b['sources']:
+            pp = [o for k, o in enumerate(s['orig_pages']) if used is None or s['pages'][0] + k in used]      # joined page -> page of the document
+            if pp: docs.setdefault(s['origin'], {**s, 'orig_pages': []})['orig_pages'] += pp
         def row(s):
             who = ', '.join(s.get('authors') or []) if len(s.get('authors') or []) < 4 else s['authors'][0] + ' et al.'
-            url = s.get('url', ''); link = f'<br><a href="{esc(url)}">{esc(url)}</a>' if url else ''
+            url = s.get('url', ''); link = f' <small><a href="{esc(url)}">{esc(url)}</a></small>' if url and s['title'] else ''
             rest = [who, str(s.get('date') or ''), L['pp'].format(compact(sorted(s['orig_pages']))) if s['kind'] != 'web' else L['read'].format(s.get('accessed', '')), s['license'] if s.get('license', 'unknown') != 'unknown' else '']
-            return f'<li><b>{esc(s["title"] or url)}</b><br><small>{esc(" · ".join(x for x in rest if x))}{link}</small></li>'
+            return f'<li><b>{esc(s["title"] or url)}</b>{link}<br><small>{esc(" · ".join(x for x in rest if x))}</small></li>'
         return '<ol class="sources">' + ''.join(row(s) for s in docs.values()) + '</ol>'
 
     def document(self, css):
         m, L, chs = self.b['meta'], self.L, [c for c in self.b['chapters'] if not c.get('hidden') and (c['blocks'] or c.get('head'))]
         body, pagecss = [], []
-        lvl = m.get('reader') or m.get('level', '')
-        body.append(f'<section class="cover"><div class="ck">{esc(m.get("series", ""))}</div><h1>{esc(m.get("title", ""))}</h1><p class="sub">{esc(m.get("subtitle", ""))}</p>'
-                    f'<div class="rule"></div><p class="one">{self.inline(m.get("one_line", ""))}</p><dl><dt>{esc(L["level"])}</dt><dd>{esc(lvl)}</dd></dl><div class="credit">{esc(m.get("credit", ""))}</div></section>')
+        lvl = m.get('reader') or m.get('level', ''); one = self.inline(m.get('one_line', '')); top, name, sub = m.get('series', ''), esc(m.get('title', '')), m.get('subtitle', '')
+        if self.b.get('part') and chs:                      # one chapter as its own PDF: the cover names the chapter
+            c = self.ch = chs[0]; top, name, sub = ' · '.join(x for x in (top, m.get('title', '')) if x), self.inline(c['title'], 1), L['part'].format(c['num']) if c['num'] else ''
+            one = self.inline(' '.join(b['text'] for b in c['lead']['blocks'] if b['t'] == 'p'), 1) if c['lead'] else ''
+        body.append(f'<section class="cover"><div class="ck">{esc(top)}</div><h1>{name}</h1><p class="sub">{esc(sub)}</p>'
+                    f'<div class="rule"></div><p class="one">{one}</p><dl><dt>{esc(L["level"])}</dt><dd>{esc(lvl)}</dd></dl><div class="credit">{esc(m.get("credit", ""))}</div></section>')
         parts, extra = [], []
         for ch in chs:
             self.ch = ch; num = f'<div class="cn">{esc(L["ch"].format(ch["num"]))}</div>' if ch['num'] else ''
@@ -481,11 +512,12 @@ class Html:
                 self.ch = ch; rows.append(f'<div class="ans"><a class="qn" href="#{esc(q["anchor"])}">{esc(L["q"].format(q["num"]))}</a>{self.blocks(a["blocks"])}</div>')
             extra.append(('answers', L['answers'], ''.join(rows)))
         defs = [t for t in self.b['terms'] if t.get('def') and not t.get('hide')]
+        where = {}
+        for ch in chs:
+            for b, _ in walk(ch['blocks']):
+                for d in b['marks']['def']: where.setdefault(d, ch['id'])
+        if self.b.get('part'): defs = [t for t in defs if t['id'] in where]
         if defs:
-            where = {}
-            for ch in chs:
-                for b, _ in walk(ch['blocks']):
-                    for d in b['marks']['def']: where.setdefault(d, ch['id'])
             row = lambda t: (f'<tr><td><b>{self.inline(t["term"])}</b>{"<br><small>" + esc(t["gloss"]) + "</small>" if t.get("gloss") else ""}</td><td>{self.inline(t["def"])}</td>'
                              f'<td class="r">' + (f'<a href="#def-{esc(t["id"])}">{self.pg("def-" + t["id"])}</a>' if t['id'] in where else '') + '</td></tr>')
             self.ch = chs[0] if chs else None
@@ -508,5 +540,5 @@ class Html:
         body += parts + [f'<section class="ch extra" style="page:backmatter"><header><h1 id="{i}">{esc(name)}</h1></header>{h}</section>' for i, name, h in extra]
         q = lambda s: '"' + s.replace('\\', '\\\\').replace('"', '\\"').replace('\n', ' ') + '"'
         pages = '\n'.join(f'@page {i} {{ @top-left {{ content: {q(run)}; }} @bottom-center {{ content: counter(page); }} }}' for i, run in pagecss)
-        return (f'<!doctype html><html lang="{esc(self.b["lang"])}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{esc(m.get("title", ""))}</title>'
+        return (f'<!doctype html><html lang="{esc(self.b["lang"])}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{esc(m.get("title", "") + (" " + sub if self.b.get("part") else ""))}</title>'
                 f'<!--KATEX--><style>{css}\n{pages}</style></head><body><main>{"".join(body)}</main></body></html>')

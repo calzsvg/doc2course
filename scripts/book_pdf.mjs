@@ -46,6 +46,11 @@ try {
       if (!run) continue;
       const s = document.createElement('span'); s.className = 'tail'; s.textContent = run; base.append(s); t.data = t.data.slice(run.length);
     }
+    // A short formula stays on one line ("5 × 2" must not break after "×"); a long one may still break at its operators.
+    for (const m of document.querySelectorAll('span.m')) {
+      const k = m.querySelector('.katex-html'), host = m.closest('td, li, p, .box') || m.parentElement;
+      if (k && [...k.querySelectorAll(':scope > .base')].reduce((w, b) => w + b.getBoundingClientRect().width, 0) < .6 * host.getBoundingClientRect().width) k.style.whiteSpace = 'nowrap';
+    }
   });
   problems.push(...await page.evaluate(() => {
     const out = [], main = document.querySelector('main').getBoundingClientRect(), where = el => (el.closest('[data-src]') || {}).dataset?.src || '?';

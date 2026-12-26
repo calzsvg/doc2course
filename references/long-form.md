@@ -2,6 +2,7 @@
 
 Read this before writing a script in `standard`, `lecture` or `deep` mode (SKILL.md, Length modes).
 The goal is a video someone can learn from without the document in front of them, not a longer teaser.
+For a course in several videos also read `series.md`.
 
 ## Planning (BRIEF.md)
 1. **Inventory.** List every page/slide: `content` (teaches something), `title/agenda`, `exercise`, `admin`
@@ -69,6 +70,7 @@ never seen the source, so nothing they hear or see (subtitles, TTS, labels, head
 - When a sentence loses its "the slide says", check that it is true as a plain statement; add the missing condition.
 - The narrator's own summary or view is labeled "Takeaway" (Korean: "정리", spoken as "정리할게요", varied), not
   "narrator's interpretation" ("해설자의 해석").
+- `p2v check` warns about direct references in lecture jobs. For a video that follows the deck on purpose set `"style": { "deckVisible": true }`.
 - Claims and BRIEF.md keep their page numbers; they are internal. A credit required by a license, or for a `pageImage`
   the user allowed, still goes on screen.
 

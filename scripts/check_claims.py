@@ -229,6 +229,22 @@ def claim_numbers(c):
     for t in c.get('checks', []): out.update(nums(str(t)))
     return out
 
+# Direct references to the source deck in a lecture video (references/long-form.md, "The deck stays invisible").
+DECK = re.compile(r'슬라이드|해설자의|강의\s?자료|\b(?:this|the|next|previous|last|each) (?:slide|slide deck|handout)s?\b|\bslide \d|\bon slides?\b', re.I)
+
+def deck_references(J, script, shown_texts=()):
+    """(where, text) of every sentence or drawn text that mentions the deck; only for slides and handouts."""
+    mp = os.path.join(J, 'paper', 'meta.json')
+    if not os.path.exists(mp) or (script.get('style') or {}).get('deckVisible'): return []
+    meta = json.load(open(mp, encoding='utf-8'))
+    if meta.get('doc_type') != 'slides': return []
+    said = [(f'{s["id"]}.{k}', t) for s in script['scenes'] for k, pair in enumerate(s['s']) for t in pair]
+    said += [(s['id'], str(s.get(f) or '')) for s in script['scenes'] for f in ('label', 'chapter')]
+    out = {}
+    for where, t in said + list(shown_texts):
+        if DECK.search(t): out.setdefault(where, t)
+    return list(out.items())
+
 def main():
     if len(sys.argv) < 2: sys.exit(__doc__)
     job = sys.argv[1]; J = os.path.join(JOBS, job)
@@ -287,6 +303,9 @@ def main():
         if f.endswith('.js'):
             for lit in string_literals(open(os.path.join(J, f), encoding='utf-8').read()):
                 shown += [(n, f'{f}: "{lit.strip()[:50]}"') for n in nums(lit)]
+    drawn = json.load(open(onscreen, encoding='utf-8')).get('items', []) if os.path.exists(onscreen) else []
+    for where, t in deck_references(J, script, [(f'on screen {it.get("scene")}', str(it.get('text', ''))) for it in drawn]):
+        rows.append(('WARN', where, f'mentions the source deck, which viewers never saw: "{t[:70]}" (references/long-form.md)'))
     unc = {}
     for n, where in shown:
         if n not in covered: unc.setdefault(n, []).append(where)

@@ -8,6 +8,8 @@
                                      the reader's profile; solutions.md apart (`p2v verify <job> --book --reader` makes it)
     p2v book <job> --publish         final copy: next to a local source PDF, otherwise in the books folder;
                                      refused unless the check is clean and VERIFY_BOOK.md ends with PASS. --html adds the HTML file
+    p2v book <job> --publish --split one PDF per chapter instead of the whole book, each with its own cover, contents, solutions, glossary
+                                     and sources (build/book/parts/<chapter>/); without --publish: only build them. --chapters limits it
 
 Order: figures.py -> HTML (bookmd.py) -> PDF (book_pdf.mjs, headless Chromium) twice: the second pass has the page numbers
 of the table of contents, which are only known after the first.
@@ -63,15 +65,18 @@ def sheets(pdf, out_dir, starts):
             S.save(os.path.join(out_dir, f'sheet_{i // (cols * rows) + 1:02d}.jpg'), quality=82); ims = []
     return n, empty, slivers
 
-def build(job, only=None):
-    J = os.path.join(JOBS, job); B, out = os.path.join(J, 'book'), os.path.join(J, 'build', 'book'); os.makedirs(out, exist_ok=True)
-    book = load(J, only); pr = reader_problem(book['meta'])
+def build(job, only=None, part=False, draw=True):
+    """part: a finished PDF of the one chapter in `only`, in its own folder (the numbers stay those of the whole book).
+    draw=False: the figures were drawn a moment ago (drawing them again would make the build of the whole book look out of date)."""
+    J = os.path.join(JOBS, job); B, out = os.path.join(J, 'book'), os.path.join(J, 'build', 'book', *(['parts', only[0]] if part else [])); os.makedirs(out, exist_ok=True)
+    book = load(J, only); book['part'] = part; pr = reader_problem(book['meta'])
     if pr: sys.exit(f'p2v book: {pr}')
-    if os.path.exists(os.path.join(B, 'figures.py')):
-        r = subprocess.run([sys.executable, 'figures.py'], cwd=B, env={**os.environ, 'PYTHONPATH': os.path.join(ROOT, 'scripts'), 'PYTHONDONTWRITEBYTECODE': '1'}, capture_output=True, text=True)
-        if r.returncode: sys.exit(f'book/figures.py failed:\n{r.stderr[-2000:]}')
+    for f in ['figures.py'] + [f'figures_{c["id"]}.py' for c in book['chapters'] if not c.get('hidden')]:      # chapters written side by side keep their figures apart
+        if not draw or not os.path.exists(os.path.join(B, f)): continue
+        r = subprocess.run([sys.executable, f], cwd=B, env={**os.environ, 'PYTHONPATH': os.path.join(ROOT, 'scripts'), 'PYTHONDONTWRITEBYTECODE': '1'}, capture_output=True, text=True)
+        if r.returncode: sys.exit(f'book/{f} failed:\n{r.stderr[-2000:]}')
     links = lecture_links(book, JOBS); css = open(os.path.join(ROOT, 'engine', 'book.css'), encoding='utf-8').read()
-    suffix = '_draft' if only else ''; pdf, html, lay = (os.path.join(out, f) for f in (f'book{suffix}.pdf', f'book{suffix}.html', f'layout{suffix}.json'))
+    suffix = '_draft' if only and not part else ''; pdf, html, lay = (os.path.join(out, f) for f in (f'book{suffix}.pdf', f'book{suffix}.html', f'layout{suffix}.json'))
     pages, src, problems = {}, os.path.join(out, 'book.src.html'), []
     for k in range(4):
         h = Html(book, links, pages); doc = h.document(css); problems = [['FAIL', 'text', e] for e in dict.fromkeys(h.errors)]
@@ -97,7 +102,7 @@ def build(job, only=None):
 
 def reader_edition(J, book, pdf, only=None):
     """What a test reader may see. Solutions, sources, claims and the lecture mapping stay out of it."""
-    R = os.path.join(J, 'build', 'book', 'reader'); shutil.rmtree(R, ignore_errors=True); os.makedirs(R)
+    D = os.path.dirname(pdf); R = os.path.join(D, 'reader'); shutil.rmtree(R, ignore_errors=True); os.makedirs(R)
     m = book['meta']; sol = []
     with open(os.path.join(R, 'profile.json'), 'w', encoding='utf-8') as f:
         json.dump({k: m.get(k) for k in ('title', 'lang', 'reader', 'reader_profile', 'level_sample')}, f, ensure_ascii=False, indent=1)
@@ -117,7 +122,7 @@ def reader_edition(J, book, pdf, only=None):
     with open(os.path.join(R, 'solutions.md'), 'w', encoding='utf-8') as f: f.write('\n'.join(sol) + '\n')
     pages, n = page_numbers(pdf); pages = unquote(pages)
     keep = range(1, min([n + 1] + [pages[x] for x in ('answers', 'glossary', 'lectures', 'sources') if x in pages]))     # the back matter starts with the solutions
-    for p in keep: shutil.copyfile(os.path.join(J, 'build', 'book', 'pages', f'page-{p:03d}.jpg'), os.path.join(R, f'page-{p:03d}.jpg'))
+    for p in keep: shutil.copyfile(os.path.join(D, 'pages', f'page-{p:03d}.jpg'), os.path.join(R, f'page-{p:03d}.jpg'))
     print(f'reader edition: {len(keep)} page images -> {R}')
 
 safe = lambda s: re.sub(r'( - )+', ' - ', re.sub(r'\s+', ' ', re.sub(r'[/:*?"<>|\x00-\x1f\\]+', ' - ', unicodedata.normalize('NFC', s)))).strip()[:140].strip()
@@ -130,9 +135,20 @@ def dest(J, book):
         return os.path.dirname(meta['file']), f'{safe(re.sub(r"[.]pdf$", "", os.path.basename(meta["file"]), flags=re.I))} - {title}'
     return (os.environ['P2V_OUT'] if explicit else BOOKS), f'{os.path.basename(J)} - {title}'
 
+def build_parts(job, only=None):
+    """[(book, pdf, html)], one per written chapter. With `only` the other chapters may be half written and nothing outside parts/ is touched,
+    so several chapters can be built at the same time."""
+    book = load(os.path.join(JOBS, job), only) if only else build(job)[0]
+    ids = [c['id'] for c in book['chapters'] if c['written'] and (not only or c['id'] in only)]
+    return [build(job, [i], part=True, draw=bool(only)) for i in ids]
+
+def part_name(book):
+    c = next(c for c in book['chapters'] if not c.get('hidden')); strip = lambda t: safe(re.sub(r'[*=`$]', '', t))
+    return ' - '.join(x for x in (' '.join(y for y in (strip(book['meta'].get('title', '')), book['labels']['part'].format(c['num']) if c['num'] else '') if y), strip(c['title'])) if x)
+
 def publish(job, book, pdf, html, with_html):
     J = os.path.join(JOBS, job); log = os.path.join(J, 'build', 'book', 'published.json'); ours = read_json(log, [])
-    d, name = dest(J, book); label = {'ko': '교재'}.get(book['lang'][:2], 'textbook'); done = []
+    d, name = dest(J, book); name = part_name(book) if book['part'] else name; label = {'ko': '교재'}.get(book['lang'][:2], 'textbook'); done = []
     for src, ext in [(pdf, '.pdf')] + ([(html, '.html')] if with_html else []):
         for folder in dict.fromkeys([d, BOOKS]):
             p = os.path.join(folder, name + ext)
@@ -149,11 +165,13 @@ def main():
     if '--init' in a: return init(J)
     only = [x.strip() for x in a[a.index('--chapters') + 1].split(',') if x.strip()] if '--chapters' in a else None
     if not os.path.exists(os.path.join(J, 'book', 'book.json')): sys.exit(f'p2v book: no textbook in this job yet (run: p2v book {job} --init)')
-    try: book, pdf, html = build(job, only)
+    split = '--split' in a
+    try: made = build_parts(job, only) if split else [build(job, only)]
     except BookError as e: sys.exit(f'p2v book: {e}')
+    book, pdf, html = made[0]
     if '--reader-edition' in a: reader_edition(J, book, pdf, only)
     if '--publish' in a:
-        if only: sys.exit('p2v book: publish the whole book, not single chapters')
+        if only and not split: sys.exit('p2v book: publish the whole book, or single chapters with --split')
         r = subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'check_book.py'), job], capture_output=True, text=True)
         if 'FAIL 0  WARN 0' not in r.stdout: sys.exit(f'p2v book: not published, the check is not clean:\n{r.stdout[-1500:]}')
         try: ok = re.findall(r'^overall:\s*(\S+)', open(os.path.join(J, 'VERIFY_BOOK.md'), encoding='utf-8').read(), re.M)
@@ -166,6 +184,6 @@ def main():
             late = sorted(os.path.basename(p) for p in srcs if os.path.getmtime(p) > os.path.getmtime(os.path.join(J, 'VERIFY_BOOK.md')))
         if late: sys.exit(f'p2v book: not published, changed after the PASS: {", ".join(late)} (re-check: p2v verify {job} --book)')
         if not any(re.match(r'READER.*\.md$', f) for f in os.listdir(J)): print(f'note: no test reader has read this book (p2v verify {job} --book --reader)')
-        publish(job, book, pdf, html, '--html' in a)
+        for m in made: publish(job, *m, '--html' in a)
 
 if __name__ == '__main__': main()

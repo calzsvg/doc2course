@@ -10,7 +10,7 @@ It explains the same source as the lecture video, goes deeper than the lecture, 
   terms.json       every technical term: definition for the glossary, aliases, or "known"
   ch01.md ...      the text (Markdown dialect below)
   claims/ch01.json the facts, examples and background behind the text
-  figures.py       draws figures/*.svg (scripts/bookfig.py)
+  figures.py       draws figures/*.svg (scripts/bookfig.py); figures_ch02.py for one chapter, when chapters are written side by side
 ```
 
 ## Ask first (before any outline or text)
@@ -76,10 +76,11 @@ says where it stops being true. Do not talk down ("easy", "simply", "당연히")
    own vocabulary gets `"known": true`.
 5. **Write**, one chapter per fresh context: `p2v write <id> --chapter ch02 --brief` gives the prompt for a subagent
    (chapters in order, because later ones use earlier terms and symbols). Build and check each chapter before the next.
+   Chapters that do not build on each other may be written side by side: `p2v book <id> --split --chapters ch02` builds one in `build/book/parts/ch02/` without touching the rest.
 6. **Build and look**: `p2v book <id>`, open every `build/book/sheet_*.jpg` (details: `build/book/pages/`), then `p2v check <id> --book`: FAIL 0, WARN 0.
 7. **Test reader, then verifier**, two fresh contexts: `p2v verify <id> --book --reader --brief`; fix where the reader got lost; then
    `p2v verify <id> --book --brief`, and loop until PASS (3 rounds at most). A large rewrite after the first reader deserves a second one.
-8. **Lecture** from the finished book, see below. Then `p2v book <id> --publish`.
+8. **Lecture** from the finished book, see below. Then `p2v book <id> --publish`; `--split` publishes one PDF per chapter instead (own cover, contents, solutions, glossary, sources).
 
 ## Linked with the lecture
 The textbook is the base and the lecture is made from it, so both use the same order, symbols, terms and examples.

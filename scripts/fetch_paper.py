@@ -123,7 +123,7 @@ def pdf_info(pdf_path):
         print(f'note: could not read PDF metadata ({e.__class__.__name__})', file=sys.stderr)
         return 0, 0.0, {}
 
-def render_pages(pdf_path, out_dir, width=1280, max_pages=400):
+def render_pages(pdf_path, out_dir, width=1280, max_pages=700):
     """paper/pages/p-001.jpg ... Returns the number written (0 if pypdfium2/Pillow are missing)."""
     try:
         import pypdfium2 as pdfium

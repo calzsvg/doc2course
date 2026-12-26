@@ -2,8 +2,9 @@
 """A job that starts from a topic instead of a document: several sources are collected into one.
 
     ./p2v topic "<topic>" [--job ID]            create the job (prints its id); no source yet
-    ./p2v source <job> <arXiv link or id | file.pdf | link> [--pages 12-30,41] [--title T] [--license L] [--why W]
+    ./p2v source <job> <arXiv link or id | file.pdf | link> [--pages 12-30,41] [--title T] [--authors A] [--license L] [--why W] [--url U]
                                                 add a source: an arXiv paper, a local PDF, a PDF link or a web page (printed to PDF)
+                                                --url: where a local file was downloaded from (named in the book's list of sources)
     ./p2v source <job> --list                   the sources and their pages
     ./p2v source <job> --drop s2 [--force]      take a source out (renumbers the pages after it)
 
@@ -20,7 +21,7 @@ from p2v_paths import ROOT, JOBS  # noqa: E402
 from fetch_paper import JOB_RE, arxiv_doc, compact, finish, get, opt, skeleton, slug_id, source_kind  # noqa: E402
 
 MAX_WHOLE = 60     # a longer source needs --pages: only what the book uses is read, quoted and verified
-MAX_TOTAL = 400    # page images are rendered up to here (fetch_paper.render_pages)
+MAX_TOTAL = 700    # page images are rendered up to here (fetch_paper.render_pages)
 
 def parse_pages(spec, n):
     """'3-5,9' -> [3, 4, 5, 9]; ValueError when it is not a page list of an n-page document."""
@@ -105,17 +106,21 @@ def rebuild(job, meta):
         open(os.path.join(P, 'paper.txt'), 'w').close(); meta['pages'] = 0; write_meta(P, meta); return
     for s in meta['sources']:
         with open(os.path.join(P, 'sources', s['id'] + '.pdf'), 'rb') as f: r = pdf_reader(f.read())
-        for p in s['orig_pages']: w.add_page(r.pages[p - 1])
+        for p in s['orig_pages']:
+            pg = r.pages[p - 1]; pg.pop('/Annots', None); w.add_page(pg)      # links lead to pages that are not here, and some cannot be copied
         s['pages'] = [at + 1, at + len(s['orig_pages'])]; at += len(s['orig_pages'])
     buf = io.BytesIO(); w.write(buf); finish(J, P, buf.getvalue(), meta)
 
-def add(job, src, pages=None, **given):
-    meta = read_meta(job); info, pdf = load_source(src); n = len(pdf_reader(pdf).pages)
+def add(job, src, pages=None, url=None, authors=None, **given):
+    meta = read_meta(job); info, pdf = load_source(src)
+    if url and info['kind'] == 'local': info.update(kind='url', url=url)
+    if authors: info['authors'] = [x.strip() for x in authors.split(',')]
+    n = len(pdf_reader(pdf).pages)
     if not pages and n > MAX_WHOLE: sys.exit(f'{info["title"] or src} has {n} pages: name the ones the book needs, e.g. --pages 12-30 (its table of contents helps)')
     try: chosen = parse_pages(pages, n) if pages else list(range(1, n + 1))
     except ValueError as e: sys.exit(f'--pages {e}')
     had = {p for s in meta['sources'] if s['origin'] == info['origin'] for p in s['orig_pages']}
-    new = [p for p in chosen if p not in had]
+    new = [p for p in chosen if p not in had]      # the same document again: only pages it did not have
     if not new: sys.exit(f'these pages of {info["origin"]} are in the job already')
     total = sum(len(s['orig_pages']) for s in meta['sources']) + len(new)
     if total > MAX_TOTAL: sys.exit(f'that makes {total} source pages; {MAX_TOTAL} is the limit. Choose fewer pages, or split the topic into several jobs')
@@ -151,7 +156,7 @@ def main():
         job = opt(a, '--job'); topic = ' '.join(a).strip()
         if not topic: sys.exit('usage: p2v topic "<topic>" [--job ID]')
         return create(topic, job)
-    job = a.pop(0); sid = opt(a, '--drop'); kw = {k: opt(a, '--' + k) for k in ('pages', 'title', 'license', 'why')}
+    job = a.pop(0); sid = opt(a, '--drop'); kw = {k: opt(a, '--' + k) for k in ('pages', 'title', 'license', 'why', 'url', 'authors')}
     if '--list' in a: return show(read_meta(job))
     if sid: return drop(job, sid, '--force' in a)
     if len(a) != 1: sys.exit('usage: p2v source <job> <arXiv link | file.pdf | link> [--pages 12-30] [--title T] [--license L] [--why W]')

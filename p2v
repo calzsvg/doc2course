@@ -8,7 +8,7 @@
 #   p2v topic "<topic>" [--job ID]   start from a topic instead of a document: an empty job that collects several sources
 #   p2v source <job> <arxiv | file.pdf | link> [--pages 12-30] [--license L] [--why W]   add a source to it (also: --list, --drop s2)
 #   p2v check <job> [--book [--chapters a,b]]   mechanical claims check of the lecture (or textbook); must end FAIL 0, WARN 0
-#   p2v book <job> [--init] [--chapters a,b] [--publish [--html]]   textbook: skeleton, draft PDF + page sheets, final copy
+#   p2v book <job> [--init] [--chapters a,b] [--publish [--html]] [--split]   textbook: skeleton, draft PDF + page sheets, final copy (--split: one PDF per chapter)
 #   p2v write <job> --chapter ch02 [--brief]   one textbook chapter in a fresh agent (small context)
 #   p2v tts <job> [opts]      narration + timing (opts: --engine, --voice, --speed, --no-cache)
 #   p2v preview <job> [--scenes a,b]   contact sheets at every sentence midpoint (optionally only some scenes)
@@ -22,6 +22,7 @@
 #                             reader with the user's background reads it and reports where they got lost -> READER.md
 #   p2v gpus                  GPUs the renderer can use (pick one with --gpu-device or P2V_GPU_DEVICE)
 #   p2v calc "<expr>" ...     exact arithmetic for examples: p2v calc "S = [[2, 1.6], [1.6, 2]]" "det(S)" (syntax: scripts/calc.py)
+#   p2v thumbs <series.mjs>   thumbnails of a lecture series (scripts/thumbs.mjs explains the file)
 #   p2v collect               re-link every finished video into the videos folder
 #   p2v smoke [--ko|--book]   end-to-end toolchain test (Korean voice; textbook linked with a lecture)
 #   p2v test                  fast regression tests (no tools or network needed)
@@ -392,11 +393,12 @@ case "$CMD" in
   api)     exec "$SYSPY" "$ROOT/scripts/api.py" "$@" ;;
   verify)  verify "$@" ;;
   calc)    exec "$SYSPY" "$ROOT/scripts/calc.py" "$@" ;;
+  thumbs)  need_tools; exec node "$ROOT/scripts/thumbs.mjs" "$@" ;;
   collect) exec node "$ROOT/scripts/collect.mjs" ;;
   gpus)    exec node -e 'import(process.argv[1]).then(m => console.log(m.formatGpus()))' "$ROOT/scripts/gpu.mjs" ;;
   smoke)   smoke "${1:-}" ;;
   test)    "$SYSPY" "$ROOT/tests/test_python.py" && node "$ROOT/tests/test_server.mjs" ;;
   run)     run_unattended "$@" ;;
-  help|-h|--help) sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//' ;;
+  help|-h|--help) sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) echo "p2v: unknown command '$CMD' (try: p2v help)"; exit 2 ;;
 esac

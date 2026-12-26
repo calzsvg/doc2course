@@ -201,6 +201,9 @@ def check(J, only=None):
     if meta.get('lectures'):
         links = lecture_links(book, JOBS); rows += links['problems']; no = meta.get('no_lecture', {})
         for c in book['chapters']:
+            here = [s['anchor'] for s in c['sections']]
+            if c['num'] and links['lectures'] and not {c['id'], *here} & (set(links['by_section']) | set(no)):      # the lectures of a course come one after another
+                add('INFO', c['id'], 'no lecture teaches this chapter yet'); continue
             for s in c['sections'] if c['num'] else []:
                 if s['anchor'] not in links['by_section'] and s['anchor'] not in no and c['id'] not in links['by_section'] and links['lectures']:
                     add('WARN', s['anchor'], f'no lecture scene teaches section {s["num"]} "{s["title"]}" (or list it in book.json "no_lecture" with a reason)')
@@ -208,11 +211,14 @@ def check(J, only=None):
             if i not in {s['anchor'] for c in book['chapters'] for s in c['sections']}: add('WARN', i, 'no_lecture names an unknown section')
     # last build
     bd, lf = os.path.join(J, 'build', 'book'), 'layout_draft.json' if only else 'layout.json'; lay = read_json(os.path.join(bd, lf), {})
+    if only and len(only) == 1:                            # the chapter built as its own PDF (p2v book --split), if that is newer
+        pf = os.path.join('parts', only[0], 'layout.json'); age = lambda f: os.path.getmtime(os.path.join(bd, f)) if os.path.exists(os.path.join(bd, f)) else 0
+        if age(pf) and (age(pf) > age(lf) or lay.get('chapters') != only): lf, lay = pf, read_json(os.path.join(bd, pf), {})
     if only and lay.get('chapters') != only: lay = {}      # the last draft was another chapter
     if not lay: add('INFO', 'layout', 'not built yet: run `p2v book`' + (f' --chapters {",".join(only)}' if only else ''))
     else:
         src = [os.path.join(r, f) for r, _, fs in os.walk(book['dir']) for f in fs if not f.startswith('.') and '__pycache__' not in r]
-        srcs = [p for p in src if not re.search(r'inventory\.json$|[\\/]claims[\\/]', p) and (not only or os.path.basename(p)[:-3] in only)]
+        srcs = [p for p in src if not re.search(r'inventory\.json$|[\\/]claims[\\/]', p) and (not only or re.sub(r'^figures_', '', os.path.basename(p)[:-3]) in only)]
         if srcs and os.path.getmtime(os.path.join(bd, lf)) < max(map(os.path.getmtime, srcs)): add('WARN', 'layout', 'the book changed after the last build: run `p2v book` again')
         for r in lay.get('problems', []): add(r[0], r[1], r[2])
         times = [os.path.join(JOBS, l.get('job', ''), 'build', 'timing.json') for l in meta.get('lectures', [])]

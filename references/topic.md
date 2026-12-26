@@ -39,7 +39,7 @@ into one job, and from then on the normal pipeline runs. A page number in such a
 
 ## Claims in a topic job
 - `quote` needs `page`: it tells which source is quoted.
-- `background` needs `"pages": [..]`, the source pages that say it. `"unsourced": "reason"` is only for what the reader's prerequisites
+- `background` needs a `basis` (as everywhere) and `"pages": [..]`, the source pages that say it. `"unsourced": "reason"` is only for what the reader's prerequisites
   already contain (school algebra); it is not a way to write from memory.
 - `example`: invent your own numbers and recompute them with `checks`.
 

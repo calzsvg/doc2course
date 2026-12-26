@@ -43,10 +43,11 @@ source pages that support it (two independent sources, or a reason why one is en
 |---|---|---|
 | Output | video | **textbook (PDF)** at the reader's level, lecture video, or both linked |
 | Input | arXiv link | a topic (researched first), arXiv link, **local PDF** (slides, handouts, notes, reports), PDF link. Detects slides vs. papers, renders page images so the agent can read diagrams and screenshots, and lets the agent transcribe pages that have no text layer |
-| Length | 4-5 min | `short` 4-6 min · `standard` 10-15 min (papers) · `lecture` about 1-1.5 min per content slide (slides) · `deep` 20-40 min |
+| Length | 4-5 min | `short` 4-6 min · `standard` 10-15 min (papers) · `lecture` about 1.5-2.5 min per content slide, split into parts (slides) · `deep` 20-40 min |
 | Structure | 10-14 scenes | chapters (progress-bar ticks, heading, MP4 chapter markers, `chapters.txt`); teaching pattern per chapter: concept → worked example → common mistake → summary (quizzes only on request) |
 | Templates | paper / results / 3D | plus `chapterCard`, `definitionCard`, `quizCard`, `codeBlock`, `recapList`, `pageImage` |
 | Claims | quote, table, derived, opinion | plus `background` (standard knowledge a lecture assumes) and `example` (worked examples); quotes can be pinned to a `page`; transcribed pages are checked against the page image |
+| Series | | several decks or parts as one series (`references/series.md`): same opening, names, audience and look; title and description to paste; `p2v thumbs` draws matching thumbnails |
 | Long runs | | TTS sentence cache (edit one chapter, re-synthesize one chapter), per-chapter preview and verification |
 
 ## Install
@@ -91,7 +92,7 @@ p2v source kalman <link | file.pdf> --pages 3-20   # ... that collects sources (
 p2v preview <job> --scenes ch2,ch2_example  # preview one chapter
 p2v verify <job>                            # fresh-context verifier → VERIFY.md
 p2v render <job> [--workers N] [--gpu auto|cpu]
-p2v book <job> [--publish]                  # build the textbook (draft PDF + page sheets), or publish the verified one
+p2v book <job> [--publish] [--split]        # build the textbook (draft PDF + page sheets), or publish the verified one; --split: one PDF per chapter
 p2v check <job> --book                      # coverage, numbers, recomputed examples, terms, layout, lecture links
 p2v verify <job> --book [--reader]          # independent verifier, or a test reader with your background
 p2v run <source> [textbook] [English]       # unattended run (claude -p); textbooks are Korean unless you ask for English

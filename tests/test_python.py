@@ -42,6 +42,21 @@ PAPER = ('Our method reaches 60.9 accuracy. The dataset has 42 scenes.\nTable 2:
          'Table 5: Other results.\nBaseline   77.7\n')
 
 
+class DeckReferences(unittest.TestCase):
+    def test_only_lectures_and_only_real_references(self):
+        from check_claims import deck_references
+        script = {'scenes': [{'id': 'a', 's': [['슬라이드 4를 보면', '여기를 보면'], ['The slider moves.', 'It slides 3 ways.'], ['As the slide says', 'x']]}]}
+        with tempfile.TemporaryDirectory() as J:
+            self.assertEqual(deck_references(J, script), [])
+            os.makedirs(os.path.join(J, 'paper')); mp = os.path.join(J, 'paper', 'meta.json')
+            def meta(t):
+                with open(mp, 'w', encoding='utf-8') as f: json.dump({'doc_type': t}, f)
+            meta('paper'); self.assertEqual(deck_references(J, script), [])
+            meta('slides')
+            self.assertEqual([w for w, _ in deck_references(J, script, [('on screen a', '강의 자료 12쪽'), ('on screen a', '정리')])], ['a.0', 'a.2', 'on screen a'])
+            self.assertEqual(deck_references(J, {**script, 'style': {'deckVisible': True}}), [])
+
+
 class Numbers(unittest.TestCase):
     def test_tokens(self):
         cases = {
@@ -434,8 +449,23 @@ class TopicJobs(Textbook):
     def test_source_list_in_the_book(self):
         from bookmd import Html, load
         doc = Html(load(self.J)).document(''); at = doc.index('<h1 id="sources">')
-        for x in ('Notes &lt;A&gt;', '7쪽', 'CC BY 4.0', 'https://b.org/mean', '2026-01-02 확인'): self.assertIn(x, doc[at:])
+        for x in ('Notes &lt;A&gt;', 'PDF 7쪽', 'CC BY 4.0', 'https://b.org/mean', '2026-01-02 확인'): self.assertIn(x, doc[at:])
         self.assertNotIn('unknown', doc[at:])
+    def test_particle_after_reference(self):
+        import re
+        from bookmd import JOSA, josa
+        for label, typed, want in (('식 (2.2)', '을', '를'), ('표 4-3', '로', '으로'), ('식 (2.8)', '은', '은'), ('그림 1-7', '으로', '로'), ('식 (2.17)', '가', '이'), ('예제 3-10', '와', '과'), ('5장', '로', '으로'), ('표 4-2', '이에요', '예요'), ('Figure 2', '', '')):
+            self.assertEqual(josa(label, typed), want, label)
+        for text, hit in (('은 ', '은'), ('으로는', '으로'), ('이어진', None), ('은행', None), ('의 ', None), ('과의', '과')):
+            m = re.match(JOSA, text); self.assertEqual(m.group(0) if m else None, hit, text)
+    def test_split_chapter(self):
+        from book import part_name
+        from bookmd import Html, load
+        self.points[0]['pages'] = [1]; [q.update(pages=[1]) for q in self.points]; self.write_inv()      # page 2 (Page B) is not behind this chapter
+        p = os.path.join(self.J, 'book', 'terms.json'); d = json.load(open(p, encoding='utf-8')); d['terms'].append({'id': 'elsewhere', 'term': '딴 장의 말', 'def': '다른 장에서 배워요.'}); json.dump(d, open(p, 'w', encoding='utf-8'), ensure_ascii=False)
+        book = load(self.J, ['ch01']); [c.pop('page', None) for c in book['claims']['claims']]; whole = Html(book).document(''); book['part'] = True; doc = Html(book).document('')
+        self.assertIn('딴 장의 말', whole); self.assertNotIn('딴 장의 말', doc); self.assertIn('Notes &lt;A&gt;', doc); self.assertNotIn('b.org', doc)
+        c = book['chapters'][0]; self.assertIn(c['title'], doc[:doc.index('id="toc"')]); self.assertEqual(part_name(book), f'{book["meta"]["title"]} 1강 - {c["title"]}')
 
 class Topics(unittest.TestCase):
     def test_pages(self):

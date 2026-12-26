@@ -101,6 +101,9 @@ Decks over ~40 content slides: split into parts (`--job <id>-p1`, ...) of ~15-25
 slides per part), not from a fixed number of parts; when a part's narration comes out longer than planned, split that
 part again instead of trimming it. Say in the report how the deck was split.
 
+Several decks of one course, or a deck in several parts, are a **series**: follow `references/series.md` (names, fixed first sentence,
+audience, language, order of work, titles and descriptions), so every part looks and sounds the same.
+
 ## Pipeline
 **Textbook** (`references/textbook.md` has the whole procedure): fetch → **ask first** → `p2v book <id> --init` → inventory of every source point, terms,
 chapters → write one chapter per fresh context (`p2v write <id> --chapter ch01 --brief`) → `p2v book <id>`, look at every page sheet →
@@ -170,7 +173,8 @@ Read `references/long-form.md` before writing a script longer than `short`. In b
 ## Korean (or another language)
 When the overrides ask for Korean, or a slide deck/handout is in Korean:
 - `script.json`: `"lang": "ko"`; write subtitles and every on-screen string in natural Korean (plain 해요체 for narration).
-  Keep widely used technical terms in English the first time, with a Korean gloss ("BEV(위에서 내려다본 지도)").
+  Keep technical terms in English in subtitles and on screen, the same form every time, with a Korean gloss at first use
+  ("BEV(위에서 내려다본 지도)"); the TTS text spells them in Hangul.
 - TTS text (2nd element of each sentence): spell out units and abbreviations the way they should be read
   ("142센티미터", "에스큐엘", "조인"). Write it as natural Korean speech, not a word-for-word reading of English.
   Digits may stay: `p2v tts` reads them the Korean way before synthesis (scripts/ko_numbers.py: 500,000 → 오십만,
@@ -223,7 +227,7 @@ model into the tools folder, which survives updates. If the default `python3` is
 - `templates/job/` skeleton copied into new jobs
 - `jobs/2610.30340/` complete worked example (Foundation4D, 14 scenes, 66 claims, 4.6 min, `short` mode)
 - `jobs/_smoke/` and `jobs/_smoke_ko/` short template-only jobs for testing the toolchain (English / Korean)
-- `references/` topic, textbook, verification, scene authoring, long-form teaching, licensing
+- `references/` topic, textbook, verification, scene authoring, long-form teaching, lecture series, licensing
 - `local/` (optional, git-ignored) your own add-on steps, e.g. a publishing checklist
 
 ## Smoke test (after setup)

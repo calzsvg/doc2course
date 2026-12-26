@@ -62,7 +62,7 @@ figcaption { font-size: 9.2pt; color: #4a5662; margin-top: .55em; line-height: 1
 table { border-collapse: collapse; margin: .8em 0 1.2em; font-size: 9.6pt; line-height: 1.5; max-width: 100%; } table.short { break-inside: avoid; }
 caption { caption-side: bottom; font-size: 9.2pt; color: #4a5662; padding-top: .55em; text-align: left; }
 th { background: #e7f1f4; font-weight: 700; } th, td { border: 1px solid var(--line); padding: .36em .7em; text-align: left; vertical-align: top; } .c { text-align: center; } .r { text-align: right; }
-tr { break-inside: avoid; } thead { display: table-header-group; }
+tr { break-inside: avoid; } table.long tbody tr:nth-child(-n+3) { break-after: avoid; } thead { display: table-header-group; }
 table.gloss, table.wide { width: 100%; } table.gloss td:first-child { width: 28%; } small { color: var(--gray); }
 ol.sources li { margin: 0 0 3mm; break-inside: avoid; } ol.sources a { color: inherit; overflow-wrap: anywhere; }
 
